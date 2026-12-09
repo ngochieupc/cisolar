@@ -1,214 +1,143 @@
 import React from "react";
-import { Info, CheckCircle2, AlertTriangle, Lightbulb } from "lucide-react";
+import { Info, CheckCircle2, ShieldCheck, FileText, ExternalLink } from "lucide-react";
 
 export const QuickRefPanel: React.FC = () => {
-  const currentFaq = [
-    { amp: 25, kw: 14, kva: 16, app: "Động cơ gia công cơ khí nhỏ, chiếu sáng" },
-    { amp: 50, kw: 28, kva: 33, app: "Bơm thoát nước hầm, quạt hút trần" },
-    { amp: 100, kw: 56, kva: 66, app: "Hộ phân phối rẽ nhánh chính tầng nhà máy" },
-    { amp: 160, kw: 90, kva: 105, app: "Tổ hợp Motor dập 55kW khởi động trực tiếp" },
-    { amp: 250, kw: 140, kva: 165, app: "Mạch tủ phân phối chính xưởng Dệt xơ sợi" },
-    { amp: 400, kw: 224, kva: 263, app: "Cáp tổng Busbar xuất sụt máy biến áp lớn" },
-    { amp: 630, kw: 353, kva: 415, app: "Nhánh phân phối trung tâm tủ MSB 500kVA" },
-    { amp: 800, kw: 448, kva: 527, app: "Tủ tổng hạ áp cho trạm biến áp sụt 500kVA" },
-    { amp: 1000, kw: 560, kva: 658, app: "Tủ tổng hạ áp cho trạm biến áp sụt 630kVA" },
-    { amp: 1250, kw: 700, kva: 823, app: "Tủ tổng hạ áp cho trạm biến áp sụt 1000kVA" },
-    { amp: 1600, kw: 896, kva: 1053, app: "Tủ tổng hạ áp dòng cực đại cho trạm 1250kVA" }
-  ];
-
-  const cableFaq = [
-    { size: 4, amp: 36, kw: 20, app: "Mạch phụ tải nhỏ < 3.7 kW" },
-    { size: 6, amp: 46, kw: 26, app: "Phụ tải cơ khí nhánh hoặc Motor bơm ly tâm" },
-    { size: 10, amp: 63, kw: 35, app: "Cấp tải nhánh xưởng động lực dệt may" },
-    { size: 16, amp: 85, kw: 48, app: "Phù hợp Motor mồi dập xấp xỉ 15-18.5kW" },
-    { size: 25, amp: 112, kw: 63, app: "Cáp dải động lực cho Motor máy trục nâng 22kW" },
-    { size: 35, amp: 138, kw: 77, app: "Tải truyền động nén thủy lực, máy uốn thép" },
-    { size: 50, amp: 168, kw: 94, app: "Mạch dầm trục cầu trục nhà máy đóng tàu" },
-    { size: 70, amp: 213, kw: 119, app: "Tủ phụ trung tâm tầng phân khu xưởng ép nhựa" },
-    { size: 95, amp: 258, kw: 144, app: "Cáp tổng dẫn hạ thế Busway chính phân khu" },
-    { size: 120, amp: 299, kw: 167, app: "Xuống nguồn Busbar trạm phân phối 630kVA" },
-    { size: 150, amp: 344, kw: 193, app: "Cáp dẫn trục chính máy phát điện dự phòng lớn" }
+  const standardsList = [
+    {
+      code: "JIS C 3301 / JEAC 8001",
+      name: "Tiêu chuẩn kỹ thuật điện & Sụt áp cho phép (Nhật Bản)",
+      info: "Quy định mức sụt áp cho phép đối với hệ thống điện hạ áp 200V/210V công nghiệp: ≤ 2% từ nguồn đến tủ phân phối chính, và ≤ 3% ÷ 5% từ nguồn đến thiết bị tiêu thụ cuối."
+    },
+    {
+      code: "JIS C 4901 / JEC-210",
+      name: "Tiêu chuẩn tụ bù công suất phản kháng & Cuộn kháng (Nhật Bản)",
+      info: "Quy định dung lượng, điện áp định mức tụ bù (220V/240V cho hệ 200V) và cuộn kháng lọc sóng hài (6% hoặc 7%) chống cộng hưởng sóng hài bậc cao trong nhà máy."
+    },
+    {
+      code: "QCVN 25:2025/BCT",
+      name: "Quy chuẩn kỹ thuật quốc gia về an toàn điện",
+      info: "Ban hành kèm theo Thông tư 41/2025/TT-BCT (Hiệu lực 08/08/2025). Quy định các yêu cầu bắt buộc về an toàn điện trong thiết kế, thi công, vận hành và kiểm định hệ thống điện hạ áp công nghiệp."
+    },
+    {
+      code: "QCVN QTĐ-8:2010/BCT",
+      name: "Quy chuẩn kỹ thuật điện - Chương 8: Thiết bị điện hạ áp",
+      info: "Quy định kỹ thuật an toàn đối với hệ thống lưới điện và thiết bị hạ áp đến 1000V, khoảng cách an toàn, tiêu chuẩn thiết bị đóng cắt và bảo vệ quá dòng."
+    },
+    {
+      code: "TCVN 7447-5-52:2010",
+      name: "Hệ thống lắp đặt điện hạ áp - Phần 5-52: Lựa chọn thiết bị điện - Đi dây",
+      info: "Tương đương IEC 60364-5-52:2009. Hướng dẫn tính chọn tiết diện cáp, dòng cho phép liên tục Iz, hệ số hiệu chỉnh nhiệt độ môi trường và hệ số nhóm mạch đi chung."
+    },
+    {
+      code: "TCVN 7447-4-43:2010",
+      name: "Hệ thống lắp đặt điện hạ áp - Phần 4-43: Bảo vệ quá dòng",
+      info: "Điều 433.1 quy định điều kiện phối hợp bảo vệ quá tải: Ib ≤ In ≤ Iz và I2 ≤ 1,45 × Iz giữa dòng tải (Ib), dòng định mức thiết bị bảo vệ (In) và dòng cho phép của cáp (Iz)."
+    },
+    {
+      code: "TCVN 7447-7-712:2019",
+      name: "Hệ thống lắp đặt điện hạ áp - Phần 7-712: Nguồn điện quang điện (PV)",
+      info: "Tương đương IEC 60364-7-712:2017. Quy định kỹ thuật thiết kế mạch DC/AC hệ thống Solar Rooftop, thiết bị cắt lọc sét SPD, ngắt khẩn cấp và bảo vệ chống dòng rò."
+    },
+    {
+      code: "Thông tư 15/2014/TT-BCT",
+      name: "Quy định mua bán công suất phản kháng",
+      info: "Quy định hệ số công suất Cosφ chuẩn là ≥ 0.90. Trường hợp Cosφ < 0.90 (với công suất cực đại đăng ký từ 40kW), khách hàng phải mua lượng công suất phản kháng theo điện năng tiêu thụ thực tế."
+    },
+    {
+      code: "Thông tư 05/2025/TT-BCT",
+      name: "Quy định đấu nối hệ thống điện mặt trời mái nhà tự sản tự tiêu",
+      info: "Yêu cầu hệ thống hạ áp không phát công suất phản kháng ngược lên lưới, Cosφ > 0.98 ở chế độ tiêu thụ phản kháng; dòng DC xâm nhập ≤ 0.5% định mức; hệ thống ≥ 20kWp phải đấu nối 3 pha và tổng công suất solar không vượt công suất trạm biến áp."
+    },
+    {
+      code: "Nghị định 58/2025/NĐ-CP & NĐ 243/2026/NĐ-CP",
+      name: "Cơ chế phát triển điện mặt trời mái nhà tự sản tự tiêu",
+      info: "Cho phép bán điện dư vào lưới tối đa 50% sản lượng phát thiết kế theo bức xạ Ai (Ai = PVout tháng × tổng kWp), đến hết 31/12/2030. Giá điện dư năm 2026 tham chiếu là 844.8 đ/kWh chưa VAT (theo văn bản 205/NSMO-TTĐ)."
+    }
   ];
 
   return (
     <div className="space-y-6">
       <div className="section-header pb-4 border-b border-[#1e3248]/30">
         <h2 className="section-title text-2xl font-bold font-display text-slate-100 flex items-center gap-2">
-          <Info className="w-5 h-5 text-cyan-450 text-[#00d4ff]" />
-          <span>Bảng Tham Chiếu Kỹ Thuật Công Nghiệp Việt Nam / IEC</span>
+          <FileText className="w-5 h-5 text-sky-400" />
+          <span>Tiêu Chuẩn Kỹ Thuật &amp; Tra Cứu Chuyên Ngành Điện EPC</span>
         </h2>
-        <p className="section-subtitle text-xs text-slate-400 mt-1 uppercase tracking-wider font-mono animate-none">
-          TRA CỨU DIỆN NHANH QUY THUỐC ĐIỆN LỰC VÀ THÔNG SỐ EXCEL SOLAR EPC
+        <p className="section-subtitle text-xs text-slate-400 mt-1 uppercase tracking-wider font-mono">
+          VIỆN DẪN QUY CHUẨN QUỐC GIA VIỆT NAM · TIÊU CHUẨN QUỐC TẾ IEC 60364
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* TAB 1: Amps conversion */}
-        <div className="card space-y-4">
-          <div className="card-title text-slate-350 font-semibold tracking-wider uppercase text-sm border-b border-[#1e3248]/20 pb-2">
-            <span>⚡ Quy đổi Ampere → Công suất hoạt động (380V · Cosφ=0.85)</span>
+      {/* Japanese Electrical System Dedicated EPC Reference Card */}
+      <div className="card bg-slate-900 border-sky-600/50 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-sky-400" />
+            <h3 className="font-bold text-sm text-sky-300 font-mono uppercase tracking-wider">Hệ Thống Điện Công Nghiệp Nhật Bản 3 Pha 200V / 210V (EPC Guide)</h3>
           </div>
-          <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th className="py-2 text-left text-[11px] font-mono font-semibold">MCCB Hạn định</th>
-                  <th className="py-2 text-right text-[11px] font-mono font-semibold">Tải kVA</th>
-                  <th className="py-2 text-right text-[11px] font-mono font-semibold text-[#00d4ff]">kW hữu hiệu</th>
-                  <th className="py-2 text-left text-[11px] font-semibold pl-4">Thiết kế dải ứng dụng</th>
-                </tr>
-              </thead>
-              <tbody>
-                {currentFaq.map((item) => (
-                  <tr key={item.amp} className="border-t border-[#1e3248]/10 hover:bg-[#00d4ff]/5 transition-colors">
-                    <td className="py-2 val-highlight font-medium font-mono">{item.amp} A</td>
-                    <td className="py-2 text-right text-slate-355 font-mono">{item.kva} kVA</td>
-                    <td className="py-2 text-right text-[#00d4ff] font-bold font-mono">{item.kw} kW</td>
-                    <td className="py-2 text-left text-xs text-slate-450 pl-4">{item.app}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <span className="text-[10px] bg-sky-950 text-sky-300 border border-sky-800 px-2 py-0.5 rounded font-mono">Tiêu Chuẩn JIS / JEAC 8001</span>
         </div>
 
-        {/* TAB 2: Typical copper cables */}
-        <div className="card space-y-4">
-          <div className="card-title text-slate-350 font-semibold tracking-wider uppercase text-sm border-b border-[#1e3248]/20 pb-2">
-            <span>🔌 Khả năng chịu nhiệt cáp Đồng khay máng cáp (3P · Cu XLPE)</span>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono text-slate-300">
+          <div className="space-y-2 bg-slate-950 p-3 rounded border border-slate-800">
+            <div className="font-bold text-sky-400">1. Đặc tính lưới điện &amp; Tần số:</div>
+            <ul className="space-y-1 text-slate-300 list-disc list-inside leading-relaxed">
+              <li><strong>Cấu trúc:</strong> 3 pha 3 dây (3P3W) tam giác, không dây trung tính ($I_N = 0$).</li>
+              <li><strong>Tần số vùng:</strong> 50Hz (Đông Nhật Bản - Tokyo) / 60Hz (Tây Nhật Bản - Osaka).</li>
+              <li><strong>Điện áp duy trì:</strong> 202V ±20V (182V – 222V) theo Luật Điện lực Nhật Bản. Điện áp danh định thiết bị 200V / 210V.</li>
+            </ul>
           </div>
-          <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th className="py-2 text-left text-[11px] font-mono font-semibold">Tiết diện lõi</th>
-                  <th className="py-2 text-right text-[11px] font-mono font-semibold text-[#00ff88]">Ampacity</th>
-                  <th className="py-2 text-right text-[11px] font-mono font-semibold">Hạn chịu ~kW</th>
-                  <th className="py-2 text-left text-[11px] font-semibold pl-4">Ghép nối tải đích</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cableFaq.map((item) => (
-                  <tr key={item.size} className="border-t border-[#1e3248]/10 hover:bg-[#00d4ff]/5 transition-colors">
-                    <td className="py-2 val-highlight font-medium font-mono">{item.size} mm²</td>
-                    <td className="py-2 text-right text-[#00ff88] font-bold font-mono">{item.amp} A</td>
-                    <td className="py-2 text-right text-slate-355 font-mono">{item.kw} kW</td>
-                    <td className="py-2 text-left text-xs text-slate-450 pl-4">{item.app}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
 
-        {/* TAB 3: Solar standard references */}
-        <div className="card space-y-4">
-          <div className="card-title text-slate-350 font-semibold tracking-wider uppercase text-sm border-b border-[#1e3248]/20 pb-2">
-            <span>☀️ Quy chuẩn chỉ số thiết kế Solar Rooftop Việt Nam</span>
+          <div className="space-y-2 bg-slate-950 p-3 rounded border border-slate-800">
+            <div className="font-bold text-sky-400">2. Sụt áp &amp; Tiêu chuẩn cáp (JEAC 8001):</div>
+            <ul className="space-y-1 text-slate-300 list-disc list-inside leading-relaxed">
+              <li><strong>Giới hạn sụt áp:</strong> Khuyến nghị tổng ≤ 4% (Trục chính tủ phân phối ≤ 2% + Mạch nhánh thiết bị ≤ 2%).</li>
+              <li><strong>Tổn hao điện kháng:</strong> $X$ tăng tỉ lệ với tần số ($X_{60} = X_{50} \times 1.2$).</li>
+              <li><strong>Cảnh báo dòng cao:</strong> Dòng điện hệ 200V lớn hơn ~1,9 lần so với 380V, yêu cầu cáp &amp; MCCB lớn hơn tương ứng.</li>
+            </ul>
           </div>
-          <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th className="py-2 text-left text-[11px] font-mono font-semibold">Thông số chỉ tiêu</th>
-                  <th className="py-2 text-right text-[11px] font-mono font-semibold text-amber-500">Quy chiếu chuẩn</th>
-                  <th className="py-2 text-left text-[11px] font-semibold pl-4">Ghi chú kỹ thuật</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-2 font-mono text-slate-300">PSH nắng đỉnh Miền Bắc</td>
-                  <td className="py-2 text-right text-amber-500 font-mono font-bold">3.5 – 4.5 h/ngày</td>
-                  <td className="py-2 text-left text-xs text-slate-450 pl-4">Hà Nội tích hợp bức xạ xấp xỉ 4.0h nắng</td>
-                </tr>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-2 font-mono text-slate-300">PSH nắng đỉnh Miền Nam</td>
-                  <td className="py-2 text-right text-amber-500 font-mono font-bold">4.5 – 5.5 h/ngày</td>
-                  <td className="py-2 text-left text-xs text-slate-450 pl-4">HCM tích hợp bức xạ xấp xỉ 5.0h cực đỉnh</td>
-                </tr>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-2 font-mono text-slate-300">Diện tích chiếm dụng 1 kWp</td>
-                  <td className="py-2 text-right text-amber-500 font-mono font-bold">~ 4.8 – 5.2 m²</td>
-                  <td className="py-2 text-left text-xs text-slate-450 pl-4">Sử dụng kích cỡ tấm tiêu chuẩn công nghiệp</td>
-                </tr>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-2 font-mono text-slate-300">Hệ số hiệu suất toàn hệ (PR)</td>
-                  <td className="py-2 text-right text-amber-500 font-mono font-bold">75% – 82%</td>
-                  <td className="py-2 text-left text-xs text-slate-450 pl-4">Khấu trừ hao tản nhiệt, bụi phủ vỏ pin, truyền dẫn</td>
-                </tr>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-2 font-mono text-slate-300">Nhiệt độ suy hao đỉnh cell</td>
-                  <td className="py-2 text-right text-amber-500 font-mono font-bold">-0.34% / °C</td>
-                  <td className="py-2 text-left text-xs text-slate-450 pl-4">Tổn thất tuyến tính khi nhiệt độ bề mặt vượt 25°C</td>
-                </tr>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-2 font-mono text-slate-300">Tỷ số DC/AC tối ưu</td>
-                  <td className="py-2 text-right text-amber-500 font-mono font-bold">1.05 – 1.15</td>
-                  <td className="py-2 text-left text-xs text-slate-450 pl-4">Oversize an toàn, tăng sản sinh vùng bức xạ yếu</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
 
-        {/* TAB 4: General Grid constraints TCVN */}
-        <div className="card space-y-4">
-          <div className="card-title text-slate-350 font-semibold tracking-wider uppercase text-sm border-b border-[#1e3248]/20 pb-2">
-            <span>📏 Chỉ tiêu điện áp & Hệ số vận hành trạm (TCVN/IEC)</span>
+          <div className="space-y-2 bg-slate-950 p-3 rounded border border-slate-800">
+            <div className="font-bold text-sky-400">3. Nối đất thiết bị loại D (D種接地工事):</div>
+            <ul className="space-y-1 text-slate-300 list-disc list-inside leading-relaxed">
+              <li><strong>Điện trở yêu cầu:</strong> $\le 100\,\Omega$ (hoặc $\le 500\,\Omega$ khi trang bị relay chống rò ELB cắt trong vòng 0,5 giây) theo Điều 17 Giải thích tiêu chuẩn kỹ thuật thiết bị điện.</li>
+              <li><strong>An toàn:</strong> Bắt buộc kiểm tra thứ tự pha và tần số trước khi đóng điện động cơ (n = 120 × f / p).</li>
+            </ul>
           </div>
-          <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th className="py-2 text-left text-[11px] font-mono font-semibold">Quy chuẩn hạn mục</th>
-                  <th className="py-2 text-right text-[11px] font-mono font-semibold text-[#00d4ff]">Giá trị khống định</th>
-                  <th className="py-2 text-left text-[11px] font-semibold pl-4">Chế tài / Phạt phạt hụt</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-2 font-mono text-slate-300">Cosφ tối thiểu lưới EVN</td>
-                  <td className="py-2 text-right text-[#00d4ff] font-mono font-bold">≥ 0.90</td>
-                  <td className="py-2 text-left text-xs text-slate-450 pl-4">Dưới 0.85 bị phạt hằng tháng từ 3% đến trên 10% tiền điện</td>
-                </tr>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-2 font-mono text-slate-300">Sự sụt áp nguồn lực tải (IEC)</td>
-                  <td className="py-2 text-right text-[#00d4ff] font-mono font-bold">≤ 5.0 %</td>
-                  <td className="py-2 text-left text-xs text-slate-450 pl-4">Áp dụng từ máy biến áp trạm đến thiết bị động lực cuối cùng</td>
-                </tr>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-2 font-mono text-slate-300">Độ sụt áp động cơ chính</td>
-                  <td className="py-2 text-right text-[#00d4ff] font-mono font-bold">≤ 3.0 %</td>
-                  <td className="py-2 text-left text-xs text-slate-450 pl-4">Đề xuất kỹ kỹ thuật thực tế cho mạng dây quấn cáp chính</td>
-                </tr>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-2 font-mono text-slate-300">Cân pha an toàn</td>
-                  <td className="py-2 text-right text-[#00d4ff] font-mono font-bold">≤ 15 %</td>
-                  <td className="py-2 text-left text-xs text-slate-450 pl-4">Chênh lệch pha cực đại trên trung bình của dòng 3 pha</td>
-                </tr>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-2 font-mono text-slate-300">Hệ số tải máy biến áp an toàn</td>
-                  <td className="py-2 text-right text-[#00d4ff] font-mono font-bold">70% – 80%</td>
-                  <td className="py-2 text-left text-xs text-slate-450 pl-4">Khai thác tối ưu, giảm dãn hao phát nhiệt, dự phòng rủi ro dồn dòng</td>
-                </tr>
-                <tr className="border-t border-[#1e3248]/10">
-                  <td className="py-1.5 font-mono text-slate-300">Hệ số mật độ dòng Đồng (J)</td>
-                  <td className="py-1.5 text-right text-[#00d4ff] font-mono font-bold">2.5 – 3.5 A/mm²</td>
-                  <td className="py-1.5 text-left text-xs text-slate-450 pl-4">Đối với dây cáp chạy khay máng an toàn dài hạn</td>
-                </tr>
-              </tbody>
-            </table>
+
+          <div className="space-y-2 bg-slate-950 p-3 rounded border border-slate-800">
+            <div className="font-bold text-sky-400">4. Tụ bù phản kháng &amp; Sóng hài (JIS C 4901):</div>
+            <ul className="space-y-1 text-slate-300 list-disc list-inside leading-relaxed">
+              <li><strong>Điện áp tụ bù:</strong> Dùng tụ định mức 220V / 240V cho hệ 200V.</li>
+              <li><strong>Cuộn kháng lọc:</strong> Khuyến nghị dùng cuộn kháng 6% (hoặc 7%) chống cộng hưởng sóng hài thiết bị điện tử công suất.</li>
+              <li><strong>Lưu ý:</strong> Không dùng lẫn thiết bị 200V và 380V/400V.</li>
+            </ul>
           </div>
         </div>
       </div>
 
-      {/* FOOTER TIP */}
-      <div className="alert alert-cyan flex items-start gap-2.5 p-3 rounded bg-blue-950/20 border-cyan-800/10">
-        <Lightbulb className="w-5 h-5 text-[#00d4ff] shrink-0 mt-0.5" />
-        <div className="text-xs leading-relaxed text-slate-300">
-          <span className="font-bold text-[#00d4ff] block mb-0.5">Lời Khuyên Của Kỹ Sư Công Trình:</span>
-          Hệ số thiết kế thực tế luôn cần dự phòng từ 15% - 25% công suất phụ tải tương lai của nhà xưởng. Trục cáp nguồn lực dài hạn (L &gt; 150m) luôn lấy sụt áp chỉ tiêu sấp sỉ 2.5% thay vì kịch trần 5.0% TCVN để bảo hộ ổn định động cơ!
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {standardsList.map((item, idx) => (
+          <div key={idx} className="card space-y-3 flex flex-col justify-between hover:border-sky-500/40 transition-colors">
+            <div>
+              <div className="flex items-center justify-between border-b border-slate-700/50 pb-2 mb-2">
+                <span className="font-mono font-bold text-sky-400 text-sm">{item.code}</span>
+                <span className="text-[10px] bg-sky-950/60 text-sky-300 border border-sky-800/50 px-2 py-0.5 rounded font-mono">Chính Thức</span>
+              </div>
+              <h3 className="font-bold text-sm text-slate-200 mb-1.5">{item.name}</h3>
+              <p className="text-xs text-slate-400 font-mono leading-relaxed">{item.info}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="card space-y-3 bg-sky-950/20 border-sky-600/30">
+        <div className="flex items-center gap-2 font-bold text-sm text-sky-300">
+          <ShieldCheck className="w-5 h-5 text-sky-400" />
+          <span>Khuyến Nghị Thiết Kế Từ Kỹ Sư Trưởng EPC</span>
         </div>
+        <p className="text-xs text-slate-300 font-mono leading-relaxed">
+          Toàn bộ các kết quả tính toán trong NGOCHIEUPC SOLAR được xây dựng dựa trên phương pháp toán học kỹ thuật điện chuẩn xác (IEC &amp; TCVN). Tuy nhiên, trong hồ sơ thiết kế thi công thực tế, kỹ sư cần khảo sát trực tiếp điều kiện nhiệt độ lắp đặt thực tế, phương pháp đi ống/khay cáp và chủng loại thiết bị cụ thể từ nhà sản xuất để đảm bảo an toàn vận hành dài hạn.
+        </p>
       </div>
     </div>
   );

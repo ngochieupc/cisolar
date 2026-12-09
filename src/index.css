@@ -37,9 +37,9 @@ html.dark, [data-theme="dark"] {
 }
 
 @theme {
-  --font-sans: "Times New Roman", Times, "Baskerville", Georgia, serif;
-  --font-display: "Times New Roman", Times, "Baskerville", Georgia, serif;
-  --font-mono: "Times New Roman", Times, "Baskerville", Georgia, serif;
+  --font-sans: Inter, system-ui, -apple-system, sans-serif;
+  --font-display: Inter, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   
   --color-industrial-dark: var(--bg-main);
   --color-industrial-panel: var(--bg-panel);
@@ -49,16 +49,18 @@ html.dark, [data-theme="dark"] {
 }
 
 html {
-  font-size: 17px;
+  font-size: 15px;
   background-color: var(--bg-main);
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
   transition: background-color 0.3s, color 0.3s;
 }
 
 body {
-  font-family: "Times New Roman", Times, Georgia, serif;
-  font-size: 17px;
-  line-height: 1.6;
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   background-color: var(--bg-main);
   color: var(--text-primary);
 }
@@ -446,3 +448,15 @@ label.input-label {
     display: block !important;
   }
 }
+
+/* Header gọn một hàng ở khung hẹp */
+header h1, header h2 { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+header img { flex-shrink: 0 !important; object-fit: contain !important; }
+@media (max-width: 900px) { header h1 { font-size: 15px !important; } header h2 { font-size: 11px !important; } }
+main h1 { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+@media (max-width: 1100px) { main h1 { font-size: 18px !important; } }
+h1 { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+.text-2xl, .text-3xl { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+@media (max-width: 1100px) { .text-2xl, .text-3xl { font-size: 18px !important; } }
+h2, h3 { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+@media (max-width: 900px) { header div { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; } header h1, header .text-xl, header .text-2xl { font-size: 13px !important; } header p { display: none !important; } }

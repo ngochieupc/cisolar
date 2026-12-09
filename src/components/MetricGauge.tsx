@@ -125,10 +125,10 @@ export const MetricGauge: React.FC<MetricGaugeProps> = ({
         
         {/* Min / Max Labels */}
         <text x={cx - radius - 2} y={cy + 15} fill={labelColor} fontSize="10" fontFamily="JetBrains Mono, monospace" textAnchor="middle">
-          {min.toFixed(type === "pf" ? 1 : 0)}
+          {min.toFixed(type === "pf" ? 1 : 0).replace(".", ",")}
         </text>
         <text x={cx + radius + 2} y={cy + 15} fill={labelColor} fontSize="10" fontFamily="JetBrains Mono, monospace" textAnchor="middle">
-          {max.toFixed(type === "pf" ? 1 : 0)}
+          {max.toFixed(type === "pf" ? 1 : 0).replace(".", ",")}
         </text>
       </svg>
       
@@ -140,7 +140,7 @@ export const MetricGauge: React.FC<MetricGaugeProps> = ({
             textShadow: `0 0 10px ${activeColor}33` 
           }}
         >
-          {type === "pf" ? value.toFixed(3) : value.toFixed(1)}{unit === "%" ? "" : " " + unit}
+          {type === "pf" ? value.toFixed(3).replace(".", ",") : value.toFixed(1).replace(".", ",")}{unit === "%" ? "" : " " + unit}
           {unit === "%" && <span className="text-sm ml-0.5">{unit}</span>}
         </span>
       </div>

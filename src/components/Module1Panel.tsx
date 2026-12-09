@@ -1,141 +1,213 @@
 import React from "react";
-import { Zap, RotateCcw, AlertTriangle, CheckCircle2, HelpCircle } from "lucide-react";
-import { Module1State } from "../types";
-import { calculateModule1, getAmpereToKwTable } from "../utils/calculator";
+import { Zap, RotateCcw, AlertTriangle, CheckCircle2, Sliders, FileCode } from "lucide-react";
+import { Module1State, ProjectProfileState, INITIAL_STATE } from "../types";
+import { calculateModule1, Module1Results } from "../utils/calculator";
 import { MetricGauge } from "./MetricGauge";
 import { CleanFormattedNumberInput } from "./CleanFormattedNumberInput";
 
 interface Module1PanelProps {
   state: Module1State;
+  profile?: ProjectProfileState;
   onChange: (fields: Partial<Module1State>) => void;
 }
 
-export const Module1Panel: React.FC<Module1PanelProps> = ({ state, onChange }) => {
-  const result = calculateModule1(state);
-
-  // Conversion table
-  const currents = [25, 50, 100, 150, 200, 400, 630, 800, 1000, 1250, 1600, 2000];
-  const apps: { [key: number]: string } = {
-    25: "Đầu nối động cơ nhỏ, chiếu sáng văn phòng",
-    50: "Tủ điện phân phối phụ (DB), Bơm quạt nước",
-    100: "Tủ phân phối phân xưởng nhỏ",
-    150: "Động cơ khởi động lớn, xưởng may",
-    200: "Mạch động lực tủ MSB nhỏ",
-    400: "Mạch động lực tủ MSB trung bình",
-    630: "Cấp nguồn xưởng gia công cơ khí lớn",
-    800: "Cáp tổng trạm biến áp sụt tải 500kVA",
-    1000: "Cáp tổng trạm biến áp sụt tải 630kVA",
-    1250: "Cáp tổng trạm biến áp sụt tải 1000kVA",
-    1600: "Cáp tổng trạm biến áp sụt tải 1250kVA",
-    2000: "Cáp tổng siêu trạm sụt tải 1600kVA"
-  };
+export const Module1Panel: React.FC<Module1PanelProps> = ({ state, profile, onChange }) => {
+  const safeProfile = profile || INITIAL_STATE.projectProfile;
+  const result = calculateModule1(state, safeProfile);
 
   const handleReset = () => {
     onChange({
       voltage: 380,
+      inputMode: "currents",
       currentR: 100,
-      currentS: 100,
-      currentT: 100,
+      currentS: 110,
+      currentT: 105,
+      activePowerKw: 58.7,
+      apparentPowerKva: 69.1,
       cosphi: 0.85,
       transformerKva: 1000,
-      kwhConsumption: 45000
+      useSystemLink: true
     });
   };
 
-  // Safe checks for R, S, T currents
   const Imax = Math.max(state.currentR, state.currentS, state.currentT);
   const Imin = Math.min(state.currentR, state.currentS, state.currentT);
   const imbalance = result.avgCurrent > 0 ? ((Imax - Imin) / result.avgCurrent) * 100 : 0;
 
+  const sampleP = result.activePowerKw || 30.9;
+  const sampleCos = result.powerFactor || 0.85;
+  const currentAt200V = (sampleP * 1000) / (Math.sqrt(3) * 200 * sampleCos);
+  const currentAt380V = (sampleP * 1000) / (Math.sqrt(3) * 380 * sampleCos);
+  const ratioVal = 380 / 200;
+
   return (
     <div className="space-y-6">
-      <div className="section-header pb-4 border-b border-[#1e3248]/30">
-        <h2 className="section-title text-2xl font-bold font-display text-slate-100 flex items-center gap-2">
-          <Zap className="w-5 h-5 text-cyan-450 text-[#00d4ff]" />
-          <span>Module 1 — Kỹ Thuật Công Suất Điện 3 Pha</span>
-        </h2>
-        <p className="section-subtitle text-xs text-slate-400 mt-1 uppercase tracking-wider font-mono">
-          PHÂN TÍCH DIỆN RỘNG P/Q/S · SCAN CÂN BẰNG PHA · CẢNH BÁO TẢI TRẠM MBA
-        </p>
-        <div className="formula-badge mt-3 inline-flex bg-slate-900 border border-slate-800 text-[#00d4ff] text-xs font-mono py-1 px-3 rounded-full">
-          P = √3 × U × I_avg × Cosφ &nbsp;|&nbsp; Q = √3 × U × I_avg × Sinφ &nbsp;|&nbsp; S = √3 × U × I_avg
+      <div className="section-header pb-4 border-b border-[#1e3248]/30 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h2 className="section-title text-2xl font-bold font-display text-slate-100 flex items-center gap-2">
+            <Zap className="w-5 h-5 text-sky-400" />
+            <span>Module 1 — Kỹ Thuật Công Suất Điện 3 Pha</span>
+          </h2>
+          <p className="section-subtitle text-xs text-slate-400 mt-1 uppercase tracking-wider font-mono">
+            3 PHƯƠNG ÁN NHẬP (DÒNG 3 PHA / P+COSφ / S+COSφ) · CÂN BẰNG PHA · DÒNG TRUNG TÍNH · TẢI MBA
+          </p>
+        </div>
+
+        {/* System Link Switch */}
+        <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg">
+          <span className="text-xs font-mono text-slate-400">Liên kết Hồ sơ dự án:</span>
+          <button
+            onClick={() => onChange({ useSystemLink: !state.useSystemLink })}
+            className={`px-2.5 py-1 rounded text-xs font-bold font-mono transition-colors cursor-pointer ${state.useSystemLink ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}`}
+          >
+            {state.useSystemLink ? "BẬT (Linked)" : "TẮT (Nhập tay)"}
+          </button>
+        </div>
+      </div>
+
+      {/* Formula & Reference Card */}
+      <div className="card bg-sky-950/20 border-sky-600/30 space-y-2">
+        <div className="flex items-center gap-2 text-sky-400 font-bold text-xs uppercase font-mono">
+          <FileCode className="w-4 h-4" />
+          <span>Mẫu Công Thức &amp; Căn Cứ Tiêu Chuẩn (QCVN QTĐ-8 &amp; JIS C 3301 / JEAC 8001)</span>
+        </div>
+        <div className="text-xs text-slate-300 font-mono space-y-1">
+          <div>• Công thức P: <code className="text-sky-300">P = √3 × U × I_avg × Cosφ</code> = √3 × {state.useSystemLink ? safeProfile.voltage : state.voltage}V × {result.avgCurrent.toFixed(1).replace(".", ",")}A × {result.powerFactor} = <strong className="text-emerald-400">{result.activePowerKw.toFixed(1).replace(".", ",")} kW</strong></div>
+          <div>• Công thức S: <code className="text-sky-300">S = √3 × U × I_avg</code> = <strong className="text-emerald-400">{result.apparentPowerKva.toFixed(1).replace(".", ",")} kVA</strong></div>
+          {safeProfile.systemType === "3P3W" ? (
+            <div className="text-amber-300">• Lưu ý hệ 3P3W Nhật Bản (Tam giác không trung tính): Dòng trung tính I_N = 0 (N/A). Dòng dây bằng dòng pha (Id = Ip).</div>
+          ) : (
+            <div>• Dòng trung tính (120°): <code className="text-sky-300">I_N = √(I_R² + I_S² + I_T² - I_R·I_S - I_S·I_T - I_T·I_R)</code> = <strong className="text-sky-300">{result.neutralCurrentA.toFixed(1).replace(".", ",")} A</strong></div>
+          )}
+          <div className="text-sky-200 pt-1 border-t border-sky-900/40">
+            • So sánh nhanh VN (380V 3P4W) vs Nhật Bản (200V 3P3W): Cùng công suất P, hệ 200V có dòng điện lớn hơn ~1,9 lần (380/200), yêu cầu chọn tiết diện cáp và MCCB lớn hơn tương ứng.
+          </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* INPUT FORM PANEL */}
+        {/* INPUT PANEL */}
         <div className="lg:col-span-5 card space-y-4">
-          <div className="card-title text-sm font-semibold tracking-wider text-slate-400 uppercase flex items-center gap-2">
-            <span>📥 Dữ Liệu Đo Đạc Đầu Vào</span>
+          <div className="card-title text-sm font-semibold tracking-wider text-slate-400 uppercase flex justify-between items-center">
+            <span>Dữ Liệu Đầu Vào</span>
+            <span className="text-[11px] text-sky-400 font-mono">
+              {state.useSystemLink ? "Đang lấy từ Hồ sơ dự án" : "Chế độ Nhập tay độc lập"}
+            </span>
           </div>
 
           <div className="space-y-4">
-            {/* Voltage levels */}
             <div className="input-group">
               <label className="input-label flex justify-between text-xs font-mono text-slate-400 mb-1.5">
-                <span>Điện áp dây định mức (U)</span>
-                <span className="input-unit text-[10px] bg-slate-900 border border-slate-800 px-1.5 rounded">Volt</span>
+                <span>Phương án nhập liệu tải</span>
               </label>
               <select
-                className="inp w-full"
-                value={state.voltage}
-                onChange={(e) => onChange({ voltage: parseInt(e.target.value) })}
+                className="inp"
+                value={state.inputMode}
+                onChange={(e) => onChange({ inputMode: e.target.value as any })}
               >
-                <option value="380">380 V (Tiêu chuẩn Việt Nam hạ thế)</option>
-                <option value="400">400 V (Quy chuẩn IEC quốc tế)</option>
-                <option value="415">415 V (Tiêu chuẩn hạ thế Úc/Anh)</option>
+                <option value="currents">1. Theo dòng 3 pha (IR, IS, IT)</option>
+                <option value="power">2. Theo Công suất tác dụng P + Cosφ</option>
+                <option value="apparent">3. Theo Công suất biểu kiến S + Cosφ</option>
               </select>
             </div>
 
-            {/* Currents */}
-            <div className="grid grid-cols-3 gap-3">
+            {!state.useSystemLink && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="input-group">
+                  <label className="input-label flex justify-between text-xs font-mono text-slate-400 mb-1.5">
+                    <span>Điện áp dây (U)</span>
+                  </label>
+                  <select
+                    className="inp"
+                    value={state.voltage}
+                    onChange={(e) => onChange({ voltage: parseInt(e.target.value) })}
+                  >
+                    <option value="380">380 V</option>
+                    <option value="400">400 V</option>
+                    <option value="415">415 V</option>
+                  </select>
+                </div>
+
+                <div className="input-group">
+                  <label className="input-label flex justify-between text-xs font-mono text-slate-400 mb-1.5">
+                    <span>Công suất MBA (kVA)</span>
+                  </label>
+                  <CleanFormattedNumberInput
+                    className="inp"
+                    value={state.transformerKva}
+                    min={0}
+                    onChange={(val) => onChange({ transformerKva: val })}
+                  />
+                </div>
+              </div>
+            )}
+
+            {state.inputMode === "currents" && (
+              <div className="grid grid-cols-3 gap-3">
+                <div className="input-group">
+                  <label className="input-label text-xs font-mono text-slate-400 mb-1.5 block">Pha R (A)</label>
+                  <CleanFormattedNumberInput
+                    className="inp"
+                    value={state.currentR}
+                    min={0}
+                    allowDecimals={true}
+                    onChange={(val) => onChange({ currentR: val })}
+                  />
+                </div>
+
+                <div className="input-group">
+                  <label className="input-label text-xs font-mono text-slate-400 mb-1.5 block">Pha S (A)</label>
+                  <CleanFormattedNumberInput
+                    className="inp"
+                    value={state.currentS}
+                    min={0}
+                    allowDecimals={true}
+                    onChange={(val) => onChange({ currentS: val })}
+                  />
+                </div>
+
+                <div className="input-group">
+                  <label className="input-label text-xs font-mono text-slate-400 mb-1.5 block">Pha T (A)</label>
+                  <CleanFormattedNumberInput
+                    className="inp"
+                    value={state.currentT}
+                    min={0}
+                    allowDecimals={true}
+                    onChange={(val) => onChange({ currentT: val })}
+                  />
+                </div>
+              </div>
+            )}
+
+            {state.inputMode === "power" && (
               <div className="input-group">
-                <label className="input-label flex justify-between text-xs font-mono text-slate-400 mb-1.5">
-                  <span>Pha R (IR)</span>
-                </label>
+                <label className="input-label text-xs font-mono text-slate-400 mb-1.5 block">Công suất tác dụng P (kW)</label>
                 <CleanFormattedNumberInput
                   className="inp"
-                  value={state.currentR}
+                  value={state.activePowerKw}
                   min={0}
                   allowDecimals={true}
-                  onChange={(val) => onChange({ currentR: val })}
+                  onChange={(val) => onChange({ activePowerKw: val })}
                 />
               </div>
+            )}
 
+            {state.inputMode === "apparent" && (
               <div className="input-group">
-                <label className="input-label flex justify-between text-xs font-mono text-slate-400 mb-1.5">
-                  <span>Pha S (IS)</span>
-                </label>
+                <label className="input-label text-xs font-mono text-slate-400 mb-1.5 block">Công suất biểu kiến S (kVA)</label>
                 <CleanFormattedNumberInput
                   className="inp"
-                  value={state.currentS}
+                  value={state.apparentPowerKva}
                   min={0}
                   allowDecimals={true}
-                  onChange={(val) => onChange({ currentS: val })}
+                  onChange={(val) => onChange({ apparentPowerKva: val })}
                 />
               </div>
+            )}
 
-              <div className="input-group">
-                <label className="input-label flex justify-between text-xs font-mono text-slate-400 mb-1.5">
-                  <span>Pha T (IT)</span>
-                </label>
-                <CleanFormattedNumberInput
-                  className="inp"
-                  value={state.currentT}
-                  min={0}
-                  allowDecimals={true}
-                  onChange={(val) => onChange({ currentT: val })}
-                />
-              </div>
-            </div>
-
-            {/* Power Factor */}
             <div className="input-group">
               <label className="input-label flex justify-between text-xs font-mono text-slate-400 mb-1.5">
-                <span className="flex items-center gap-1">
-                  Hệ số công suất công nghiệp (Cosφ)
-                </span>
-                <span className="input-unit text-[10px] bg-slate-900 border border-slate-800 px-1.5 rounded">0.1 - 1.0</span>
+                <span>Hệ số công suất (Cosφ)</span>
               </label>
               <CleanFormattedNumberInput
                 className="inp"
@@ -144,20 +216,6 @@ export const Module1Panel: React.FC<Module1PanelProps> = ({ state, onChange }) =
                 max={1.0}
                 allowDecimals={true}
                 onChange={(val) => onChange({ cosphi: val })}
-              />
-            </div>
-
-            {/* MBA capacity */}
-            <div className="input-group">
-              <label className="input-label flex justify-between text-xs font-mono text-slate-400 mb-1.5">
-                <span>Công suất máy biến áp trạm (S_mba)</span>
-                <span className="input-unit text-[10px] bg-slate-900 border border-slate-800 px-1.5 rounded">kVA</span>
-              </label>
-              <CleanFormattedNumberInput
-                className="inp"
-                value={state.transformerKva}
-                min={0}
-                onChange={(val) => onChange({ transformerKva: val })}
               />
             </div>
           </div>
@@ -170,135 +228,94 @@ export const Module1Panel: React.FC<Module1PanelProps> = ({ state, onChange }) =
           </div>
         </div>
 
-        {/* COMPUTED RESULT DISPLAY */}
+        {/* RESULTS PANEL */}
         <div className="lg:col-span-7 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="kpi-card cyan">
-              <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">Công Suất Thực (P)</div>
-              <div className="kpi-value cyan text-2xl font-bold font-display mt-1">{result.activePowerKw.toFixed(1)} kW</div>
-              <div className="kpi-sub mt-1 text-slate-400">Sinh công thực hữu ích</div>
+              <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">Công Suất Tác Dụng (P)</div>
+              <div className="kpi-value cyan text-2xl font-bold font-display mt-1">{result.activePowerKw.toFixed(1).replace(".", ",")} kW</div>
+              <div className="kpi-sub mt-1 text-slate-400">Công suất hữu ích</div>
             </div>
 
             <div className="kpi-card green">
               <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">Công Suất Biểu Kiến (S)</div>
-              <div className="kpi-value green text-2xl font-bold font-display mt-1">{result.apparentPowerKva.toFixed(1)} kVA</div>
-              <div className="kpi-sub mt-1 text-slate-400">Tổng quan phụ tải biểu kiến</div>
+              <div className="kpi-value green text-2xl font-bold font-display mt-1">{result.apparentPowerKva.toFixed(1).replace(".", ",")} kVA</div>
+              <div className="kpi-sub mt-1 text-slate-400">Tải biểu kiến trạm MBA</div>
             </div>
 
             <div className="kpi-card amber">
-              <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">Công Suất Kháng (Q)</div>
-              <div className="kpi-value amber text-2xl font-bold font-display mt-1">{result.reactivePowerKvar.toFixed(1)} kVAr</div>
-              <div className="kpi-sub mt-1 text-slate-400">Sinh từ trường phát sinh phát nhiệt</div>
+              <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">Công Suất Phản Kháng (Q)</div>
+              <div className="kpi-value amber text-2xl font-bold font-display mt-1">{result.reactivePowerKvar.toFixed(1).replace(".", ",")} kVAr</div>
+              <div className="kpi-sub mt-1 text-slate-400">Yêu cầu bù phản kháng</div>
             </div>
 
-            <div className="kpi-card purple">
-              <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">Dòng Điện Trung Bình</div>
-              <div className="kpi-value purple text-2xl font-bold font-display mt-1">{result.avgCurrent.toFixed(1)} A</div>
-              <div className="kpi-sub mt-1 text-slate-400">Pha lệch gốc tải R/S/T</div>
+            {safeProfile.systemType === "3P3W" ? (
+              <div className="kpi-card purple flex flex-col justify-center">
+                <div className="kpi-label text-[10px] uppercase tracking-wider font-mono text-purple-300">Dòng Trung Tính (3P3W)</div>
+                <div className="text-sm font-bold text-slate-200 mt-1 font-mono">Không có dây trung tính</div>
+                <div className="kpi-sub mt-1 text-slate-400">Hệ 3P3W tam giác — không tính dòng trung tính</div>
+              </div>
+            ) : (
+              <div className="kpi-card purple">
+                <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">Dòng Trung Tính ($I_N$)</div>
+                <div className="kpi-value purple text-2xl font-bold font-display mt-1">{result.neutralCurrentA.toFixed(1).replace(".", ",")} A</div>
+                <div className="kpi-sub mt-1 text-slate-400">Giả định lệch góc 120°</div>
+              </div>
+            )}
+          </div>
+
+          {/* Dynamic VN vs Japan Comparison Box */}
+          <div className="card bg-slate-900/80 border-sky-600/40 space-y-3 font-mono text-xs">
+            <div className="font-bold text-sky-400 uppercase">So Sánh Dòng Điện Thực Tế (VN 380V vs Nhật Bản 200V)</div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-slate-950 p-2.5 rounded border border-slate-800">
+                <div className="text-slate-400 text-[11px]">Tại 200V (Nhật Bản):</div>
+                <div className="text-emerald-400 font-bold text-base mt-0.5">I ≈ {currentAt200V.toFixed(1).replace(".", ",")} A</div>
+                <div className="text-[10px] text-slate-500 mt-0.5">P = {sampleP.toFixed(1).replace(".", ",")} kW, cosφ = {sampleCos}</div>
+              </div>
+              <div className="bg-slate-950 p-2.5 rounded border border-slate-800">
+                <div className="text-slate-400 text-[11px]">Tại 380V (Việt Nam):</div>
+                <div className="text-sky-400 font-bold text-base mt-0.5">I ≈ {currentAt380V.toFixed(1).replace(".", ",")} A</div>
+                <div className="text-[10px] text-slate-500 mt-0.5">Cùng công suất P &amp; cosφ</div>
+              </div>
+              <div className="bg-slate-950 p-2.5 rounded border border-slate-800">
+                <div className="text-slate-400 text-[11px]">Tỉ lệ dòng điện:</div>
+                <div className="text-amber-400 font-bold text-base mt-0.5">≈ {ratioVal.toFixed(2).replace(".", ",")} lần</div>
+                <div className="text-[10px] text-slate-500 mt-0.5">Cáp &amp; MCCB cần chọn lớn hơn</div>
+              </div>
+            </div>
+            <div className="text-[11px] text-slate-300 leading-relaxed border-t border-slate-800 pt-2">
+              <strong className="text-amber-300">Lưu ý kỹ thuật điện Nhật Bản:</strong> Điện áp duy trì tại điểm cấp điện theo Luật Điện lực Nhật Bản là 202V ±20V (182–222V). Do dòng điện cao hơn ~1,9 lần so với hệ 380V, kỹ sư EPC bắt buộc chọn tiết diện cáp lực và định mức MCCB lớn hơn tương ứng, không dùng lẫn thiết bị 380V.
             </div>
           </div>
 
-          {/* MBA Loading Gauge & alerts */}
           <div className="card space-y-4">
-            <h3 className="card-title text-xs tracking-wider uppercase text-slate-400">📊 Tải Máy Biến Áp & Cân Pha</h3>
-            
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
-              <div className="w-full sm:w-1/2">
-                <MetricGauge 
-                  value={result.transformerLoadPercent}
-                  min={0}
-                  max={120}
-                  title="Mức tải MBA định danh"
-                  unit="%"
-                  type="mba"
-                />
-              </div>
-
-              <div className="w-full sm:w-1/2 space-y-3">
-                <div>
-                  <div className="flex justify-between text-xs font-mono mb-1.5">
-                    <span>Độ mất cân bằng pha</span>
-                    <span className={imbalance > 15 ? "text-rose-500 font-bold" : "text-emerald-400 font-bold"}>
-                      {imbalance.toFixed(1)}%
-                    </span>
-                  </div>
-                  <div className="progress-bar-wrap">
-                    <div 
-                      className={`progress-bar-fill ${imbalance > 15 ? "pb-red" : "pb-cyan"}`} 
-                      style={{ width: `${Math.min(100, imbalance)}%` }} 
-                    />
-                  </div>
+            <h3 className="card-title text-xs tracking-wider uppercase text-slate-400">Tải MBA &amp; Ngắn Mạch Lưới</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+              <MetricGauge 
+                value={result.transformerLoadPercent}
+                min={0}
+                max={120}
+                title="Mức mang tải MBA định danh"
+                unit="%"
+                type="mba"
+              />
+              <div className="space-y-3 font-mono text-xs">
+                <div className="flex justify-between py-1.5 border-b border-slate-700/50">
+                  <span className="text-slate-400">Dòng điện pha trung bình:</span>
+                  <span className="text-sky-400 font-bold">{result.avgCurrent.toFixed(1).replace(".", ",")} A</span>
                 </div>
-
-                <div className="space-y-2 text-xs">
-                  {/* MBA capacity context */}
-                  {state.transformerKva > 0 ? (
-                    result.transformerLoadPercent > 85 ? (
-                      <div className="alert alert-red p-2.5 rounded text-[11px] font-mono leading-relaxed flex items-start gap-1.5">
-                        <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                        <span>CẢNH BÁO MBA: Trạm sụt quá tải ({result.transformerLoadPercent.toFixed(1)}%). Vận hành lâu dài có nguy cơ cháy nổ nổ sập cuộn dây! Khẩn trương dãn tải.</span>
-                      </div>
-                    ) : (
-                      <div className="alert alert-green p-2.5 rounded text-[11px] font-mono leading-relaxed flex items-start gap-1.5">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                        <span>MBA AN TOÀN: Công suất biểu kiến {result.apparentPowerKva.toFixed(1)} kVA nằm mượt trong giới hạn {state.transformerKva} kVA của máy.</span>
-                      </div>
-                    )
-                  ) : null}
-
-                  {imbalance > 15 ? (
-                    <div className="alert alert-amber p-2.5 rounded text-[11px] font-mono leading-relaxed flex items-start gap-1.5">
-                      <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                      <span>CÂN PHA: Lệch pha R-S-T đạt {imbalance.toFixed(1)}% vượt tiêu chuẩn lý tưởng 15%. Cần cân lại phụ tải các hộ tiêu dùng đơn lẻ!</span>
-                    </div>
-                  ) : null}
+                <div className="flex justify-between py-1.5 border-b border-slate-700/50">
+                  <span className="text-slate-400">Độ mất cân bằng pha:</span>
+                  <span className={imbalance > 15 ? "text-rose-400 font-bold" : "text-emerald-400 font-bold"}>{imbalance.toFixed(1).replace(".", ",")}%</span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-400">Dòng ngắn mạch LV (I_sc):</span>
+                  <span className="text-amber-400 font-bold">{result.estimatedIscKa.toFixed(1).replace(".", ",")} kA</span>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* QUICK REF CONVERSION TABLE */}
-      <div className="divider" />
-      <div className="card space-y-4">
-        <div className="card-title text-sm tracking-wider uppercase text-slate-400 flex justify-between items-center">
-          <span>📋 Bảng tra nhanh dòng cực đại MCCB tiêu chuẩn từ A sang phụ tải thực tế</span>
-          <span className="text-xs text-[#00d4ff] font-mono">Biến số điện áp: {state.voltage}V · Cosφ: {state.cosphi}</span>
-        </div>
-        
-        <div className="overflow-x-auto">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th className="font-mono text-left py-2 font-semibold">Cỡ Dòng MCCB (Ampere)</th>
-                <th className="font-mono text-right py-2 font-semibold">Công xuất biểu kiến (kVA)</th>
-                <th className="font-mono text-right py-2 font-semibold text-[#00d4ff]">Tải thực tế kW (Cosφ={state.cosphi})</th>
-                <th className="font-mono text-right py-2 font-semibold">Tải thực tế kW (Cosφ=0.90)</th>
-                <th className="font-mono text-right py-2 font-semibold">Tải thực tế kW (Cosφ=1.0)</th>
-                <th className="font-mono text-left py-2 pl-6 font-semibold">Khuyến nghị phân bổ máy sản xuất</th>
-              </tr>
-            </thead>
-            <tbody>
-              {currents.map((I) => {
-                const sVal = (Math.sqrt(3) * state.voltage * I) / 1000;
-                const kwVal = sVal * state.cosphi;
-                const kw90  = sVal * 0.90;
-                const kw100 = sVal * 1.0;
-
-                return (
-                  <tr key={I} className="border-t border-[#1e3248]/10 hover:bg-[#00d4ff]/5 transition-colors">
-                    <td className="py-2.5 val-highlight font-medium">{I} A</td>
-                    <td className="py-2.5 text-right text-slate-300 font-mono">{sVal.toFixed(1)}</td>
-                    <td className="py-2.5 text-right text-[#00d4ff] font-bold font-mono">{kwVal.toFixed(1)}</td>
-                    <td className="py-2.5 text-right text-slate-300 font-mono">{kw90.toFixed(1)}</td>
-                    <td className="py-2.5 text-right text-slate-300 font-mono">{kw100.toFixed(1)}</td>
-                    <td className="py-2.5 text-left text-[11px] text-slate-500 font-mono pl-6">{apps[I] || ""}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
         </div>
       </div>
     </div>

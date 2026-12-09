@@ -105,5 +105,6 @@ Sản phẩm build tĩnh ra folder `/dist` sẵn sàng đưa lên Web Server ch�
 * **Điện thoại**: 0766 396 699
 * **Zalo kỹ thuật di động**: 0908 923 886
 * *Vận hành bởi hệ quản trị Scada EPC chuyên sâu - Đạt chứng nhận chuẩn lưới quốc gia Việt Nam.*
-Bản cập nhật NGOCHIEUPC SOLAR (GitHub).
-Đồng bộ bản mới nhất lên Vercel.
+
+Bản cập nhật NGOCHIEUPC SOLAR.
+Cập nhật triển khai NGOCHIEUPC SOLAR trên Vercel.

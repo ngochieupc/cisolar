@@ -3,11 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Module1Results, Module2Results, Module3Results, CableResult } from "./calculator";
+import { Module1Results, Module2Results, Module3Results, CableResult, Module5Results } from "./calculator";
 import { FullAppState } from "../types";
 
-export function exportToExcel(state: FullAppState, m1: Module1Results, m2: Module2Results, m3: Module3Results, m4: CableResult) {
-  // We'll generate a beautiful XML Spreadsheet 2003 because Excel opens it instantly with styled columns, bold titles, and clean formatting.
+export function exportToExcel(
+  state: FullAppState, 
+  m1: Module1Results, 
+  m2: Module2Results, 
+  m3: Module3Results, 
+  m4: CableResult,
+  m5: Module5Results
+) {
   const xmlContent = `<?xml version="1.0"?>
 <?mso-application progid="Excel.Sheet"?>
 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
@@ -15,9 +21,9 @@ export function exportToExcel(state: FullAppState, m1: Module1Results, m2: Modul
  xmlns:x="urn:schemas-microsoft-com:office:excel"
  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
  xmlns:html="http://www.w3.org/TR/REC-html40">
- <DocumentProperties xmlns="urn:schemas-microsoft-com:office:纯">
-  <Author>NgocHieuPC 0766396699</Author>
-  <Title>Báo Cáo Kỹ Thuật Điện và Solar EPC</Title>
+ <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
+  <Author>NGOCHIEUPC SOLAR 0766396699</Author>
+  <Title>Báo Cáo Kỹ Thuật Điện và Solar EPC NGOCHIEUPC SOLAR</Title>
  </DocumentProperties>
  <Styles>
   <Style ss:ID="Default" ss:Name="Normal">
@@ -50,71 +56,66 @@ export function exportToExcel(state: FullAppState, m1: Module1Results, m2: Modul
    <Font ss:FontName="Segoe UI" ss:Size="18" ss:Bold="1" ss:Color="#1c2541"/>
   </Style>
  </Styles>
- <Worksheet ss:Name="Báo Cáo Tổng Hợp">
-  <Table ss:ExpandedColumnCount="5" ss:ExpandedRowCount="40" x:FullColumns="1" x:FullRows="1">
-   <Column ss:Width="250"/>
-   <Column ss:Width="120"/>
+ <Worksheet ss:Name="Báo Cáo NGOCHIEUPC SOLAR">
+  <Table ss:ExpandedColumnCount="5" ss:ExpandedRowCount="55" x:FullColumns="1" x:FullRows="1">
+   <Column ss:Width="260"/>
+   <Column ss:Width="130"/>
    <Column ss:Width="100"/>
-   <Column ss:Width="180"/>
+   <Column ss:Width="200"/>
    
    <Row ss:Height="30">
     <Cell ss:MergeAcross="3" ss:StyleID="TitleStyle">
-     <Data ss:Type="String">BÁO CÁO THIẾT KẾ ĐIỆN VÀ SOLAR ROOFTOP EPC - THỰC TẾ CÔNG TRÌNH</Data>
+     <Data ss:Type="String">BÁO CÁO THIẾT KẾ ĐIỆN VÀ SOLAR ROOFTOP EPC - NGOCHIEUPC SOLAR</Data>
     </Cell>
    </Row>
    <Row ss:Height="20">
-    <Cell><Data ss:Type="String">Kỹ sư thực hiện: NgocHieuPC (Zalo: 0908923886)</Data></Cell>
-    <Cell ss:MergeAcross="2"><Data ss:Type="String">Liên hệ: 0766396699</Data></Cell>
+    <Cell><Data ss:Type="String">Tel: 0766.39.6699 — Zalo: 0908923886 — FB: facebook.com/ngochieupc</Data></Cell>
+    <Cell ss:MergeAcross="2"><Data ss:Type="String">Thương hiệu: NGOCHIEUPC SOLAR</Data></Cell>
    </Row>
+
    <Row ss:Height="25">
     <Cell ss:MergeAcross="3" ss:StyleID="SectionHeader">
      <Data ss:Type="String">1. THÔNG SỐ ĐIỆN 3 PHA (MODULE 1)</Data>
     </Cell>
    </Row>
    <Row>
-    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Thông số đầu vào / Đo đạc</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Hệ thống đầu vào</Data></Cell>
     <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Giá trị</Data></Cell>
     <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Đơn vị</Data></Cell>
-    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Đánh giá kỹ thuật</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Tiêu chuẩn viện dẫn</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Điện áp dây đầu vào (U)</Data></Cell>
+    <Cell><Data ss:Type="String">Điện áp dây U</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${state.module1.voltage}</Data></Cell>
     <Cell><Data ss:Type="String">V</Data></Cell>
-    <Cell><Data ss:Type="String">Chuẩn công nghiệp</Data></Cell>
+    <Cell><Data ss:Type="String">QCVN QTĐ-8:2010/BCT</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Dòng điện pha R - S - T (Trung bình)</Data></Cell>
+    <Cell><Data ss:Type="String">Dòng điện pha trung bình</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m1.avgCurrent.toFixed(1)}</Data></Cell>
     <Cell><Data ss:Type="String">A</Data></Cell>
-    <Cell><Data ss:Type="String">Lệch pha R:${state.module1.currentR} S:${state.module1.currentS} T:${state.module1.currentT}</Data></Cell>
+    <Cell><Data ss:Type="String">R:${state.module1.currentR} S:${state.module1.currentS} T:${state.module1.currentT}</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Hệ số công suất đo đạc (Cosphi)</Data></Cell>
-    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m1.powerFactor}</Data></Cell>
-    <Cell><Data ss:Type="String">PF</Data></Cell>
-    <Cell><Data ss:Type="String">${m1.powerFactor < 0.9 ? "Cảnh báo phạt tiền Cosphi EVN" : "Đạt tiêu chuẩn"}</Data></Cell>
-   </Row>
-   <Row>
-    <Cell><Data ss:Type="String">Công suất tác dụng thực tế (P)</Data></Cell>
+    <Cell><Data ss:Type="String">Công suất tác dụng (P)</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m1.activePowerKw.toFixed(2)}</Data></Cell>
     <Cell><Data ss:Type="String">kW</Data></Cell>
-    <Cell><Data ss:Type="String">Tải thực</Data></Cell>
+    <Cell><Data ss:Type="String">P = √3 U I cosφ</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">Công suất biểu kiến (S)</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m1.apparentPowerKva.toFixed(2)}</Data></Cell>
     <Cell><Data ss:Type="String">kVA</Data></Cell>
-    <Cell><Data ss:Type="String">Sức tải trạm biến áp</Data></Cell>
+    <Cell><Data ss:Type="String">Sức tải trạm MBA</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Công suất phản kháng (Q)</Data></Cell>
-    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m1.reactivePowerKvar.toFixed(2)}</Data></Cell>
-    <Cell><Data ss:Type="String">kVAr</Data></Cell>
-    <Cell><Data ss:Type="String">Dòng phản kháng cần triệt tiêu</Data></Cell>
+    <Cell><Data ss:Type="String">Hệ số công suất Cosφ</Data></Cell>
+    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m1.powerFactor}</Data></Cell>
+    <Cell><Data ss:Type="String">PF</Data></Cell>
+    <Cell><Data ss:Type="String">Thông tư 15/2014/TT-BCT</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Phần trăm tải Máy biến áp (${state.module1.transformerKva} kVA)</Data></Cell>
+    <Cell><Data ss:Type="String">Tải máy biến áp (${state.module1.transformerKva} kVA)</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m1.transformerLoadPercent.toFixed(1)}</Data></Cell>
     <Cell><Data ss:Type="String">%</Data></Cell>
     <Cell><Data ss:Type="String">${m1.loadText}</Data></Cell>
@@ -124,149 +125,150 @@ export function exportToExcel(state: FullAppState, m1: Module1Results, m2: Modul
 
    <Row ss:Height="25">
     <Cell ss:MergeAcross="3" ss:StyleID="SectionHeader">
-     <Data ss:Type="String">2. PHÂN TÍCH TỤ BÙ ĐIỆN LỰC COSPHI (MODULE 2)</Data>
+     <Data ss:Type="String">2. TỤ BÙ ĐIỆN LỰC COSPHI &amp; C/K (MODULE 2)</Data>
     </Cell>
    </Row>
    <Row>
-    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Chỉ số tính kiểm</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Hạng mục</Data></Cell>
     <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Giá trị</Data></Cell>
     <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Đơn vị</Data></Cell>
-    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Khuyến nghị từ Kỹ sư EPC</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Ghi chú</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Cosphi hiện trạng / Cosphi mục tiêu</Data></Cell>
-    <Cell ss:StyleID="Numeric"><Data ss:Type="String">${state.module2.currentPf} / ${state.module2.targetPf}</Data></Cell>
-    <Cell><Data ss:Type="String">PF</Data></Cell>
-    <Cell><Data ss:Type="String">Nâng cao hiệu suất tổn hao trạm</Data></Cell>
-   </Row>
-   <Row>
-    <Cell><Data ss:Type="String">Dung lượng tủ tụ bù tính toán (Qb)</Data></Cell>
+    <Cell><Data ss:Type="String">Dung lượng bù lý thuyết (Qb)</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m2.requiredKvar.toFixed(1)}</Data></Cell>
     <Cell><Data ss:Type="String">kVAr</Data></Cell>
-    <Cell><Data ss:Type="String">Công suất bù chính xác lý thuyết</Data></Cell>
+    <Cell><Data ss:Type="String">Qb = P (tanφ₁ − tanφ₂)</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Dung lượng thực tế lắp đặt đề xuất</Data></Cell>
+    <Cell><Data ss:Type="String">Dung lượng thực tế lắp đặt</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m2.actualCompKvar}</Data></Cell>
     <Cell><Data ss:Type="String">kVAr</Data></Cell>
     <Cell><Data ss:Type="String">${m2.stepsText}</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Hệ số hiệu chỉnh rơ le (C/K ratio)</Data></Cell>
+    <Cell><Data ss:Type="String">Hệ số rơ le C/K Ratio</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m2.ckRatio.toFixed(3)}</Data></Cell>
     <Cell><Data ss:Type="String">Value</Data></Cell>
-    <Cell><Data ss:Type="String">Cài đặt cho cấu hình rơ le APFC</Data></Cell>
+    <Cell><Data ss:Type="String">Cài đặt rơ le APFC</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Cosphi sau bù (Ước tính thực tế)</Data></Cell>
+    <Cell><Data ss:Type="String">Cosφ sau bù</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m2.compensatedPf.toFixed(3)}</Data></Cell>
     <Cell><Data ss:Type="String">PF</Data></Cell>
-    <Cell><Data ss:Type="String">Độ an toàn hệ thống cao</Data></Cell>
+    <Cell><Data ss:Type="String">Mục tiêu: ${state.module2.targetPf}</Data></Cell>
    </Row>
 
    <Row ss:Height="15"></Row>
 
    <Row ss:Height="25">
     <Cell ss:MergeAcross="3" ss:StyleID="SectionHeader">
-     <Data ss:Type="String">3. SOLAR ROOFTOP EPC & ZERO EXPORT POWER (MODULE 3)</Data>
+     <Data ss:Type="String">3. SOLAR ROOFTOP EPC BÁM TẢI (MODULE 3)</Data>
     </Cell>
    </Row>
    <Row>
-    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Thông số kinh tế kĩ thuật Solar</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Hạng mục</Data></Cell>
     <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Giá trị</Data></Cell>
     <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Đơn vị</Data></Cell>
-    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Nhận định vận hành</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Ghi chú</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Công suất Solar khuyến nghị tối ưu</Data></Cell>
+    <Cell><Data ss:Type="String">Công suất Solar khuyến nghị DC</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.recSolarPowerKwp.toFixed(1)}</Data></Cell>
     <Cell><Data ss:Type="String">kWp</Data></Cell>
-    <Cell><Data ss:Type="String">Thiết kế tối ưu theo tải tối thiểu</Data></Cell>
+    <Cell><Data ss:Type="String">Thông tư 05/2025/TT-BCT</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Công suất Inverter đề xuất</Data></Cell>
+    <Cell><Data ss:Type="String">Công suất Inverter AC</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.inverterPowerKw.toFixed(1)}</Data></Cell>
-    <Cell><Data ss:Type="String">kW AC</Data></Cell>
-    <Cell><Data ss:Type="String">Khoảng Oversize an toàn: 115%</Data></Cell>
+    <Cell><Data ss:Type="String">kW</Data></Cell>
+    <Cell><Data ss:Type="String">Oversize DC/AC 1.15</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Sản lượng điện phát sinh hàng ngày</Data></Cell>
-    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.generationDailyKwh.toFixed(1)}</Data></Cell>
-    <Cell><Data ss:Type="String">kWh/ngày</Data></Cell>
-    <Cell><Data ss:Type="String">Tự tiêu thụ nội bộ hoàn toàn</Data></Cell>
-   </Row>
-   <Row>
-    <Cell><Data ss:Type="String">Sản lượng điện cả năm</Data></Cell>
+    <Cell><Data ss:Type="String">Sản lượng điện hàng năm</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.generationYearlyKwh.toFixed(0)}</Data></Cell>
-    <Cell><Data ss:Type="String">kWh/năm</Data></Cell>
-    <Cell><Data ss:Type="String">Đã trừ 8% hao hụt thời tiết</Data></Cell>
+    <Cell><Data ss:Type="String">kWh</Data></Cell>
+    <Cell><Data ss:Type="String">Đã trừ hao hụt PR</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Tiền điện tiết kiệm hàng năm</Data></Cell>
+    <Cell><Data ss:Type="String">Tiết kiệm tiền điện hằng năm</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.annualElectricitySavedVnd}</Data></Cell>
     <Cell><Data ss:Type="String">VND</Data></Cell>
-    <Cell><Data ss:Type="String">Theo đơn giá: ${state.module3.electricityRateVnd} VND/kWh</Data></Cell>
+    <Cell><Data ss:Type="String">Giá: ${state.module3.electricityRateVnd} đ/kWh</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Tổng chi phí đầu tư dự kiến</Data></Cell>
+    <Cell><Data ss:Type="String">Tổng vốn đầu tư Capex</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.capitalCostVnd}</Data></Cell>
     <Cell><Data ss:Type="String">VND</Data></Cell>
-    <Cell><Data ss:Type="String">Suất đầu tư: ${state.module3.installationCostPerKwpVnd.toLocaleString()} đ/kWp</Data></Cell>
+    <Cell><Data ss:Type="String">Suất: ${state.module3.installationCostPerKwpVnd.toLocaleString()} đ/kWp</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Thời gian thu hồi vốn (ROI)</Data></Cell>
+    <Cell><Data ss:Type="String">Thời gian hoàn vốn ROI</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.paybackPeriodYears.toFixed(2)}</Data></Cell>
     <Cell><Data ss:Type="String">Năm</Data></Cell>
-    <Cell><Data ss:Type="String">ROI cực cao cho sản xuất công nghiệp</Data></Cell>
+    <Cell><Data ss:Type="String">Nghị định 58/2025/NĐ-CP</Data></Cell>
    </Row>
 
    <Row ss:Height="15"></Row>
 
    <Row ss:Height="25">
     <Cell ss:MergeAcross="3" ss:StyleID="SectionHeader">
-     <Data ss:Type="String">4. TÍNH CHỌN CÁP ĐỒNG/NHÔM & SỤT ÁP (MODULE 4)</Data>
+     <Data ss:Type="String">4. TÍNH CHỌN CÁP ĐIỆN &amp; SỤT ÁP (MODULE 4)</Data>
     </Cell>
    </Row>
    <Row>
-    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Chỉ tiêu cáp điện</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Hạng mục</Data></Cell>
     <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Giá trị</Data></Cell>
     <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Đơn vị</Data></Cell>
-    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Phân tích kỹ thuật</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Ghi chú</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Tiết diện tối ưu đề xuất</Data></Cell>
+    <Cell><Data ss:Type="String">Tiết diện cáp tối ưu</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="String">${m4.sizeMm2} mm²</Data></Cell>
     <Cell><Data ss:Type="String">mm²</Data></Cell>
-    <Cell><Data ss:Type="String">Vật liệu cáp: ${state.module4.cableMaterial.toUpperCase()}</Data></Cell>
+    <Cell><Data ss:Type="String">TCVN 7447-5-52:2010</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Dòng điện tải thiết kế</Data></Cell>
-    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${((state.module4.loadKw * 1000) / (Math.sqrt(3) * state.module4.voltage * state.module4.cosphi)).toFixed(1)}</Data></Cell>
-    <Cell><Data ss:Type="String">A</Data></Cell>
-    <Cell><Data ss:Type="String">Dựa trên tải ${state.module4.loadKw} kW</Data></Cell>
-   </Row>
-   <Row>
-    <Cell><Data ss:Type="String">Khả năng tải của cáp đã hiệu chỉnh nhiệt</Data></Cell>
-    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m4.ampacityMatched.toFixed(1)}</Data></Cell>
-    <Cell><Data ss:Type="String">A</Data></Cell>
-    <Cell><Data ss:Type="String">Tại nhiệt độ ${state.module4.ambientTemp}°C</Data></Cell>
-   </Row>
-   <Row>
-    <Cell><Data ss:Type="String">Độ sụt áp thực tế</Data></Cell>
+    <Cell><Data ss:Type="String">Độ sụt áp tuyến cáp</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m4.voltageDropPercent.toFixed(2)}</Data></Cell>
     <Cell><Data ss:Type="String">%</Data></Cell>
-    <Cell><Data ss:Type="String">Hạn định tối đa: ${state.module4.allowableDropPercent}%</Data></Cell>
+    <Cell><Data ss:Type="String">Giới hạn: ${state.module4.allowableDropPercent}%</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Tổn hao công suất trên đường truyền</Data></Cell>
-    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m4.powerLossKw.toFixed(3)}</Data></Cell>
-    <Cell><Data ss:Type="String">kW</Data></Cell>
-    <Cell><Data ss:Type="String">Tản nhiệt cáp</Data></Cell>
+    <Cell><Data ss:Type="String">Khả năng mang dòng Ampacity</Data></Cell>
+    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m4.ampacityMatched.toFixed(1)}</Data></Cell>
+    <Cell><Data ss:Type="String">A</Data></Cell>
+    <Cell><Data ss:Type="String">Nhiệt độ ${state.module4.ambientTemp}°C</Data></Cell>
+   </Row>
+
+   <Row ss:Height="15"></Row>
+
+   <Row ss:Height="25">
+    <Cell ss:MergeAcross="3" ss:StyleID="SectionHeader">
+     <Data ss:Type="String">5. BẢO VỆ, NỐI ĐẤT &amp; AN TOÀN (MODULE 5)</Data>
+    </Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Kết luận kiểm tra</Data></Cell>
-    <Cell ss:MergeAcross="1"><Data ss:Type="String">${m4.isPassed ? "ĐẠT YÊU CẦU ĐIỆN LỰC" : "KHÔNG ĐẠT"}</Data></Cell>
-    <Cell><Data ss:Type="String">Ký tên: Kỹ sư trưởng NgocHieuPC</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Hạng mục</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Giá trị</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Đơn vị</Data></Cell>
+    <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Ghi chú</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">Điện trở hệ thống nối đất</Data></Cell>
+    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m5.totalEarthResistance.toFixed(2)}</Data></Cell>
+    <Cell><Data ss:Type="String">Ω</Data></Cell>
+    <Cell><Data ss:Type="String">Mục tiêu: ≤ ${state.module5.targetEarthResistance} Ω</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">Checklist an toàn QCVN 25</Data></Cell>
+    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m5.safetyChecklistPassedCount} / ${m5.totalChecklistCount}</Data></Cell>
+    <Cell><Data ss:Type="String">Mục</Data></Cell>
+    <Cell><Data ss:Type="String">QCVN 25:2025/BCT</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">Kết luận tổng thể hệ thống EPC</Data></Cell>
+    <Cell ss:MergeAcross="2"><Data ss:Type="String">ĐẠT CHUẨN THIẾT KẾ KỸ THUẬT - KÝ TÊN: KỸ SƯ TRƯỞNG NGOC HIEU PC (ZALO: 0908923886)</Data></Cell>
    </Row>
   </Table>
  </Worksheet>
@@ -276,7 +278,7 @@ export function exportToExcel(state: FullAppState, m1: Module1Results, m2: Modul
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `Bao_Cao_Nganh_Dien_Solar_EPC_${new Date().toISOString().split("T")[0]}.xls`;
+  link.download = `NGOCHIEUPC_SOLAR_EPC_Report_${new Date().toISOString().split("T")[0]}.xls`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

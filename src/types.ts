@@ -32,38 +32,66 @@ export const CABLE_TABLE: CableData[] = [
   { size: 400, ampacityCu: 610, ampacityAl: 470, rCu: 0.05, rAl: 0.09, x: 0.075 }
 ];
 
+export interface ProjectProfileState {
+  projectName: string;
+  systemPreset: "vn_380" | "vn_400" | "vn_415" | "jp_200_50" | "jp_200_60" | "jp_210_60";
+  voltage: number; // 380, 400, 415, 200, 210
+  frequency: number; // 50 or 60 Hz
+  systemType: "3P4W" | "3P3W"; // 3P4W star with neutral vs 3P3W delta no neutral
+  transformerKva: number; // S_mba
+  transformerUkPercent: number; // uk% e.g. 4.0
+  targetCosphi: number; // target cosphi e.g. 0.95
+}
+
 export interface Module1State {
-  voltage: number; // U (V) - 380, 400, 415
+  voltage: number; // U (V)
+  inputMode: "currents" | "power" | "apparent"; // 3 phương án nhập: dòng 3 pha / P+cosphi / S+cosphi
   currentR: number; // IR (A)
   currentS: number; // IS (A)
   currentT: number; // IT (A)
+  activePowerKw: number; // P (kW) for mode 'power'
+  apparentPowerKva: number; // S (kVA) for mode 'apparent'
   cosphi: number; // Power factor
   kwhConsumption: number; // monthly kWh context
-  transformerKva: number; // Transformer capacity for loading reference (kVA)
+  transformerKva: number; // Transformer capacity (kVA)
+  useSystemLink: boolean;
 }
 
 export interface Module2State {
   loadKw: number; // P (kW)
   currentPf: number; // cosphi 1
   targetPf: number; // cosphi 2
-  voltage: number; // V (V) - 380, 400, 415
-  ctRatioPrimary: number; // Primary current (e.g., 400 in 400/5)
-  ctRatioSecondary: number; // Secondary current (usually 5)
+  voltage: number; // V (V)
+  capacitorVoltageRating: number; // 220 | 230 | 240 | 400 | 440 | 480 V
+  minLoadKw: number; // Pmin for overcompensation check
+  thdPercent: number; // THD% for detuned reactor warning (> 8% triggers 7% or 6% detuned reactor recommendation)
+  hasDetunedReactor: boolean; // cuộn kháng lọc sóng hài
+  detunedReactorPercent: number; // 6 or 7%
+  ctRatioPrimary: number; // Primary current
+  ctRatioSecondary: number; // Secondary current
   selectedStepSize: number; // e.g., 20, 25, 30, 40, 50 kVAr
+  useSystemLink: boolean;
 }
 
 export interface Module3State {
+  region: "north" | "central" | "south"; // Bắc / Trung / Nam
+  peakSunHours: number; // PSH (h/ngày) - editable (North ~3.8, Central ~4.5, South ~5.0)
+  performanceRatio: number; // PR (e.g. 0.80)
   daytimeAvgLoadKw: number; // kW average load in daylight
   daytimeMinLoadKw: number; // kW peak minimum daytime load
   actualLoadCurrent: number; // Current (A)
   pf: number; // Cosphi during daytime
   operatingHours: number; // hours of factory ops
   roofAreaSqM: number; // available Roof Area
+  usableRoofRatio: number; // e.g. 0.75 (75% usable roof)
   roofType: "metal" | "concrete" | "deck";
-  hasZeroExport: boolean;
+  operationMode: "zero_export" | "self_consumption" | "unlimited"; // 3 phương án vận hành
+  surplusFeedinRateVnd: number; // 844.8 đ/kWh (NĐ 58/2025 & NĐ 243/2026)
   electricityRateVnd: number; // standard or average cost (VND/kWh)
-  installationCostPerKwpVnd: number; // VND per kWp installed
+  installationCostPerKwpVnd: number; // VND per kWp installed (đ/kWp)
   selectedPanelId?: string; // Longi, JA, Jinko, Risen, Aiko, Trina selection
+  dcAcRatio: number; // e.g. 1.15
+  useSystemLink: boolean;
 }
 
 export interface SolarPanelData {
@@ -79,7 +107,6 @@ export interface SolarPanelData {
 }
 
 export const SOLAR_PANELS: SolarPanelData[] = [
-  // --- JA SOLAR ---
   {
     id: "ja-630-bifacial",
     brand: "JA Solar",
@@ -92,29 +119,6 @@ export const SOLAR_PANELS: SolarPanelData[] = [
     cellType: "N-type Double Glass Bifacial (16BB)"
   },
   {
-    id: "ja-650-bifacial",
-    brand: "JA Solar",
-    model: "JAM72D42-650/LB",
-    powerWp: 650,
-    efficiency: 23.3,
-    dimensions: "2465 × 1134 × 30 mm",
-    area: 2.79,
-    weight: 34.6,
-    cellType: "N-type Double Glass Bifacial (16BB)"
-  },
-  {
-    id: "ja-620-bifacial-66",
-    brand: "JA Solar",
-    model: "JAM66D45-620/LB",
-    powerWp: 620,
-    efficiency: 23.0,
-    dimensions: "2382 × 1134 × 30 mm",
-    area: 2.70,
-    weight: 33.1,
-    cellType: "N-type Double Glass Bifacial (16BB - 66 Cell)"
-  },
-  // --- LONGI SOLAR ---
-  {
     id: "longi-640-bc",
     brand: "LONGi Solar",
     model: "LR7-72HVHF-640M",
@@ -123,41 +127,7 @@ export const SOLAR_PANELS: SolarPanelData[] = [
     dimensions: "2382 × 1134 × 30 mm",
     area: 2.70,
     weight: 28.5,
-    cellType: "BC-Cell HPBC 2.0 Single Glass (Anti-Dust Frame)"
-  },
-  {
-    id: "longi-660-bc",
-    brand: "LONGi Solar",
-    model: "LR7-72HVHF-660M",
-    powerWp: 660,
-    efficiency: 24.4,
-    dimensions: "2382 × 1134 × 30 mm",
-    area: 2.70,
-    weight: 28.5,
-    cellType: "BC-Cell HPBC 2.0 Single Glass (Anti-Dust Frame)"
-  },
-  {
-    id: "longi-670-bc",
-    brand: "LONGi Solar",
-    model: "LR7-72HVHF-670M",
-    powerWp: 670,
-    efficiency: 24.8,
-    dimensions: "2382 × 1134 × 30 mm",
-    area: 2.70,
-    weight: 28.5,
-    cellType: "BC-Cell HPBC 2.0 Single Glass (Anti-Dust Frame)"
-  },
-  // --- JINKO SOLAR ---
-  {
-    id: "jinko-590-bifacial",
-    brand: "Jinko Solar",
-    model: "JKM590N-72HL4-BDV",
-    powerWp: 590,
-    efficiency: 22.84,
-    dimensions: "2278 × 1134 × 30 mm",
-    area: 2.58,
-    weight: 31.0,
-    cellType: "Tiger Neo N-type Bifacial (144 Cell)"
+    cellType: "BC-Cell HPBC 2.0 Single Glass"
   },
   {
     id: "jinko-605-mono",
@@ -168,76 +138,7 @@ export const SOLAR_PANELS: SolarPanelData[] = [
     dimensions: "2278 × 1134 × 30 mm",
     area: 2.58,
     weight: 27.0,
-    cellType: "Tiger Neo N-type Mono-facial (144 Cell)"
-  },
-  {
-    id: "jinko-630-bifacial",
-    brand: "Jinko Solar",
-    model: "JKM630N-66HL4M-BDV",
-    powerWp: 630,
-    efficiency: 23.32,
-    dimensions: "2382 × 1134 × 30 mm",
-    area: 2.70,
-    weight: 32.4,
-    cellType: "Tiger Neo N-type Bifacial (132 Cell)"
-  },
-  // --- RISEN SOLAR ---
-  {
-    id: "risen-585-bifacial",
-    brand: "Risen Solar",
-    model: "RSM144-9-585BNDG",
-    powerWp: 585,
-    efficiency: 22.6,
-    dimensions: "2278 × 1134 × 30 mm",
-    area: 2.58,
-    weight: 31.0,
-    cellType: "n-type TOPCon Bifacial"
-  },
-  {
-    id: "risen-595-bifacial",
-    brand: "Risen Solar",
-    model: "RSM144-9-595BNDG",
-    powerWp: 595,
-    efficiency: 23.0,
-    dimensions: "2278 × 1134 × 30 mm",
-    area: 2.58,
-    weight: 31.0,
-    cellType: "n-type TOPCon Bifacial"
-  },
-  // --- AIKO SOLAR ---
-  {
-    id: "aiko-620-abc",
-    brand: "Aiko Solar",
-    model: "AIKO-A620-MAH72Dw",
-    powerWp: 620,
-    efficiency: 24.0,
-    dimensions: "2278 × 1134 × 30 mm",
-    area: 2.58,
-    weight: 31.0,
-    cellType: "ABC (All Back Contact) High Efficiency"
-  },
-  {
-    id: "aiko-630-abc",
-    brand: "Aiko Solar",
-    model: "AIKO-A630-MAH72Dw",
-    powerWp: 630,
-    efficiency: 24.4,
-    dimensions: "2278 × 1134 × 30 mm",
-    area: 2.58,
-    weight: 31.0,
-    cellType: "ABC (All Back Contact) Premium"
-  },
-  // --- TRINA SOLAR ---
-  {
-    id: "trina-680-vertex",
-    brand: "Trina Solar",
-    model: "TSM-680DE21",
-    powerWp: 680,
-    efficiency: 21.9,
-    dimensions: "2384 × 1303 × 33 mm",
-    area: 3.11,
-    weight: 38.7,
-    cellType: "Vertex Dual Glass N-type TOPCon"
+    cellType: "Tiger Neo N-type Mono-facial"
   },
   {
     id: "trina-700-vertex",
@@ -254,66 +155,155 @@ export const SOLAR_PANELS: SolarPanelData[] = [
 
 export interface Module4State {
   loadKw: number; // kW
-  currentA: number; // A (if 0, uses kW to calculate)
+  currentA: number; // A
   cableLength: number; // meters
   cableMaterial: "copper" | "aluminum";
-  installationMethod: "conduit" | "tray" | "underground";
+  insulationType: "xlpe" | "pvc";
+  installationMethod: "tray" | "conduit" | "underground";
+  groupCircuitsCount: number; // số mạch đi chung k_nhóm
   ambientTemp: number; // °C
-  allowableDropPercent: number; // e.g. 2%, 3%, 5%
+  allowableDropPercent: number; // e.g. 3%
   cosphi: number; // PF
   voltage: number; // U (V)
+  shortCircuitDurationSec: number; // t (s) for thermal withstand check S >= Isc*sqrt(t)/k
+  useSystemLink: boolean;
+}
+
+export interface Module5State {
+  soilResistivity: number; // rho (Ohm.m) e.g. 100
+  electrodeLength: number; // L (m) e.g. 2.5
+  electrodeDiameter: number; // d (m) e.g. 0.016
+  electrodeCount: number; // n e.g. 6
+  electrodeSpacing: number; // s (m) e.g. 3.0
+  targetEarthResistance: number; // Ohm, e.g. 4.0 or 100 / 500 for Class D
+  earthingClass: "class_d_100" | "class_d_500" | "custom";
+  hasElb05Sec: boolean; // Earth Leakage Breaker cutting within 0.5s
+  safetyChecklist: {
+    loto: boolean;
+    voltageZeroCheck: boolean;
+    temporaryEarthing: boolean;
+    rcdInstalled: boolean;
+    spdInstalled: boolean;
+    pvDcWarningLabels: boolean;
+    elbInstalled: boolean; // Relay chống rò ELB cho hệ 200V / hạ áp
+    freqCheck: boolean; // Kiểm tra tần số khu vực 50/60Hz
+    phaseSeqCheck: boolean; // Kiểm tra thứ tự pha trước khi đóng điện động cơ
+  };
+}
+
+export interface ScenarioData {
+  id: string;
+  name: string;
+  timestamp: string;
+  state: FullAppState;
 }
 
 export interface FullAppState {
+  projectProfile: ProjectProfileState;
   module1: Module1State;
   module2: Module2State;
   module3: Module3State;
   module4: Module4State;
+  module5: Module5State;
+  scenarios: ScenarioData[];
   theme: "dark" | "light" | "auto";
 }
 
 export const INITIAL_STATE: FullAppState = {
+  projectProfile: {
+    projectName: "Dự Án Trạm Biến Áp & Solar Nhà Xưởng",
+    systemPreset: "vn_380",
+    voltage: 380,
+    frequency: 50,
+    systemType: "3P4W",
+    transformerKva: 1000,
+    transformerUkPercent: 4.0,
+    targetCosphi: 0.95
+  },
   module1: {
-    voltage: 400,
-    currentR: 380,
-    currentS: 410,
-    currentT: 395,
-    cosphi: 0.78,
+    voltage: 380,
+    inputMode: "currents",
+    currentR: 100,
+    currentS: 110,
+    currentT: 105,
+    activePowerKw: 58.7,
+    apparentPowerKva: 69.1,
+    cosphi: 0.85,
     kwhConsumption: 120000,
-    transformerKva: 1000
+    transformerKva: 1000,
+    useSystemLink: true
   },
   module2: {
     loadKw: 250,
     currentPf: 0.78,
     targetPf: 0.95,
-    voltage: 400,
+    voltage: 380,
+    capacitorVoltageRating: 400,
+    minLoadKw: 50,
+    thdPercent: 5.0,
+    hasDetunedReactor: true,
+    detunedReactorPercent: 7,
     ctRatioPrimary: 600,
     ctRatioSecondary: 5,
-    selectedStepSize: 25
+    selectedStepSize: 25,
+    useSystemLink: true
   },
   module3: {
+    region: "south",
+    peakSunHours: 5.0,
+    performanceRatio: 0.80,
     daytimeAvgLoadKw: 350,
     daytimeMinLoadKw: 150,
     actualLoadCurrent: 550,
-    pf: 0.82,
+    pf: 0.85,
     operatingHours: 10,
     roofAreaSqM: 2500,
+    usableRoofRatio: 0.75,
     roofType: "metal",
-    hasZeroExport: true,
-    electricityRateVnd: 2200, // Average VND/kWh industrial rate in VN (e.g. EVN normal hour is 1600-1800, peak is 3000-3200)
-    installationCostPerKwpVnd: 13500000, // 13.5M VND per kWp average industrial
-    selectedPanelId: "ja-630-bifacial"
+    operationMode: "zero_export",
+    surplusFeedinRateVnd: 844.8,
+    electricityRateVnd: 2200,
+    installationCostPerKwpVnd: 13500000, // 13.5M đ/kWp
+    selectedPanelId: "ja-630-bifacial",
+    dcAcRatio: 1.15,
+    useSystemLink: true
   },
   module4: {
     loadKw: 150,
     currentA: 260,
     cableLength: 120,
     cableMaterial: "copper",
+    insulationType: "xlpe",
     installationMethod: "tray",
+    groupCircuitsCount: 1,
     ambientTemp: 35,
-    allowableDropPercent: 3,
+    allowableDropPercent: 3.0,
     cosphi: 0.85,
-    voltage: 400
+    voltage: 380,
+    shortCircuitDurationSec: 1.0,
+    useSystemLink: true
   },
+  module5: {
+    soilResistivity: 100,
+    electrodeLength: 2.5,
+    electrodeDiameter: 0.016,
+    electrodeCount: 6,
+    electrodeSpacing: 3.0,
+    targetEarthResistance: 4.0,
+    earthingClass: "class_d_100",
+    hasElb05Sec: true,
+    safetyChecklist: {
+      loto: true,
+      voltageZeroCheck: true,
+      temporaryEarthing: true,
+      rcdInstalled: true,
+      spdInstalled: true,
+      pvDcWarningLabels: true,
+      elbInstalled: true,
+      freqCheck: true,
+      phaseSeqCheck: true
+    }
+  },
+  scenarios: [],
   theme: "auto"
 };

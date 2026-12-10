@@ -1,4 +1,5 @@
 import React from "react";
+import { useIsDarkMode } from "../utils/useIsDarkMode";
 
 interface MetricGaugeProps {
   value: number;
@@ -19,17 +20,19 @@ export const MetricGauge: React.FC<MetricGaugeProps> = ({
   color,
   type = "general",
 }) => {
+  const isDark = useIsDarkMode();
+
   // Constrain value
   const val = Math.max(min, Math.min(max, value));
   const percent = (val - min) / (max - min || 1);
   
-  // Choose standard color based on value / type if not provided
-  let activeColor = color || "var(--cyan)";
+  // Choose high-contrast color based on value / type and active theme
+  let activeColor = color || (isDark ? "#38bdf8" : "#0284c7");
   if (!color) {
     if (type === "pf") {
-      activeColor = val < 0.85 ? "#ff4444" : val < 0.90 ? "#ffb020" : "#00ff88";
+      activeColor = val < 0.85 ? (isDark ? "#f87171" : "#dc2626") : val < 0.90 ? (isDark ? "#fbbf24" : "#d97706") : (isDark ? "#34d399" : "#059669");
     } else if (type === "mba") {
-      activeColor = val > 85 ? "#ff4444" : val > 70 ? "#ffb020" : "#00d4ff";
+      activeColor = val > 85 ? (isDark ? "#f87171" : "#dc2626") : val > 70 ? (isDark ? "#fbbf24" : "#d97706") : (isDark ? "#38bdf8" : "#0284c7");
     }
   }
 
@@ -40,9 +43,6 @@ export const MetricGauge: React.FC<MetricGaugeProps> = ({
   const cx = size / 2;
   const cy = size - 30; // Shift down for semi-circle
   
-  // Semi-circle arc definitions (starts at 180deg (-Math.PI) to 0deg (0))
-  // The perimeter of a full circle is 2 * PI * r
-  // Semi-circle perimeter is PI * r
   const circ = Math.PI * radius;
   const strokeDashoffset = circ * (1 - percent);
 
@@ -52,24 +52,23 @@ export const MetricGauge: React.FC<MetricGaugeProps> = ({
   const needleX = cx + needleLen * Math.cos(angle);
   const needleY = cy + needleLen * Math.sin(angle);
 
-  const isDark = typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : false;
-  const cardBgColor = isDark ? "bg-industrial-card" : "bg-white";
-  const borderCol = isDark ? "border-[#23354e]/60" : "border-[#cbd5e1]";
-  const arcBgColor = isDark ? "#1e293b" : "#e2e8f0";
-  const labelColor = isDark ? "#7aa3c8" : "#475569";
+  const cardBgColor = isDark ? "bg-[#152238]" : "bg-white";
+  const borderCol = isDark ? "border-[#2c4160]" : "border-slate-300";
+  const arcBgColor = isDark ? "#1e293b" : "#cbd5e1";
+  const labelColor = isDark ? "#cbd5e1" : "#334155";
   const needleColor = isDark ? "#ffffff" : "#0f172a";
   const innerKnobColor = isDark ? "#0d1520" : "#ffffff";
   const centerKnobColor = isDark ? "#ffffff" : "#0f172a";
 
   return (
-    <div className={`flex flex-col items-center justify-center p-3 rounded-lg ${cardBgColor} border ${borderCol} shadow-lg relative overflow-hidden group hover:border-[#0284c7]/50 transition-all duration-300`}>
+    <div className={`flex flex-col items-center justify-center p-3 rounded-lg ${cardBgColor} border ${borderCol} shadow-sm relative overflow-hidden group hover:border-[#0284c7] transition-all duration-300`}>
       {/* Background glow aligned with dial value */}
       <div 
         className="absolute -bottom-20 left-1/2 -translate-x-1/2 w-32 h-32 rounded-full filter blur-[40px] opacity-10 transition-all duration-500"
         style={{ backgroundColor: activeColor }}
       />
       
-      <span className="text-[11px] font-mono tracking-wider text-slate-500 dark:text-slate-400 uppercase mb-2 block">{title}</span>
+      <span className="text-[11px] font-mono font-bold tracking-wider text-slate-700 dark:text-slate-200 uppercase mb-2 block">{title}</span>
       
       <svg width={size} height={size - 20} className="overflow-visible">
         <defs>

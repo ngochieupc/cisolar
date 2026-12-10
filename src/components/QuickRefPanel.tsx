@@ -62,7 +62,7 @@ export const QuickRefPanel: React.FC = () => {
           <FileText className="w-5 h-5 text-sky-600 dark:text-sky-400" />
           <span>Tiêu Chuẩn Kỹ Thuật &amp; Tra Cứu Chuyên Ngành Điện EPC</span>
         </h2>
-        <p className="section-subtitle text-xs text-slate-600 dark:text-slate-400 mt-1 uppercase tracking-wider font-mono">
+        <p className="section-subtitle text-xs text-slate-700 dark:text-slate-300 mt-1 uppercase tracking-wider font-mono">
           VIỆN DẪN QUY CHUẨN QUỐC GIA VIỆT NAM · TIÊU CHUẨN QUỐC TẾ IEC 60364
         </p>
       </div>

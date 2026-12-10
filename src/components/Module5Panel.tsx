@@ -54,7 +54,7 @@ export const Module5Panel: React.FC<Module5PanelProps> = ({ state, profile, m1, 
           <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           <span>Module 5 — Bảo Vệ, Nối Đất &amp; An Toàn Điện</span>
         </h2>
-        <p className="section-subtitle text-xs text-slate-600 dark:text-slate-400 mt-1 uppercase tracking-wider font-mono">
+        <p className="section-subtitle text-xs text-slate-700 dark:text-slate-300 mt-1 uppercase tracking-wider font-mono">
           CÔNG THỨC DWIGHT TÍNH ĐIỆN TRỞ NỐI ĐẤT · CHECKLIST AN TOÀN QCVN 25:2025/BCT · TỔNG HỢP HỆ THỐNG
         </p>
       </div>
@@ -126,9 +126,9 @@ export const Module5Panel: React.FC<Module5PanelProps> = ({ state, profile, m1, 
               </div>
 
               <div className="input-group">
-                <label className="input-label text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5 block">Mục tiêu nối đất (Ω Max)</label>
+                <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Mục tiêu nối đất (Ω Max)</label>
                 <CleanFormattedNumberInput
-                  className={`inp ${state.earthingClass !== "custom" ? "opacity-75 cursor-not-allowed bg-slate-100 dark:bg-slate-800/60" : ""}`}
+                  className="inp"
                   value={state.targetEarthResistance}
                   min={0.5}
                   allowDecimals={true}

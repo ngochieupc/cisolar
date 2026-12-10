@@ -4,6 +4,7 @@ import { Module2State, ProjectProfileState, INITIAL_STATE } from "../types";
 import { calculateModule2, Module1Results } from "../utils/calculator";
 import { Bar } from "react-chartjs-2";
 import { CleanFormattedNumberInput } from "./CleanFormattedNumberInput";
+import { useIsDarkMode } from "../utils/useIsDarkMode";
 
 interface Module2PanelProps {
   state: Module2State;
@@ -35,9 +36,9 @@ export const Module2Panel: React.FC<Module2PanelProps> = ({ state, profile, m1Re
     });
   };
 
-  const isDark = typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : false;
-  const labelColor = isDark ? "#cbd5e1" : "#334155";
-  const gridLineColor = isDark ? "#23354e" : "#e2e8f0";
+  const isDark = useIsDarkMode();
+  const labelColor = isDark ? "#e2e8f0" : "#1e293b";
+  const gridLineColor = isDark ? "#2c4160" : "#e2e8f0";
 
   const barChartData = {
     labels: ["Cosφ₁ Hiện Trạng", "Cosφ Với Tủ Hiện Hữu", "Cosφ₂ Đạt Mục Tiêu"],
@@ -81,16 +82,18 @@ export const Module2Panel: React.FC<Module2PanelProps> = ({ state, profile, m1Re
             <BatteryCharging className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
             <span>Module 2 — Tủ Tụ Bù Cosφ, Đánh Giá Tủ Hiện Hữu &amp; C/K Relay</span>
           </h2>
-          <p className="section-subtitle text-xs text-slate-600 dark:text-slate-400 mt-1 uppercase tracking-wider font-mono">
+          <p className="section-subtitle text-xs text-slate-700 dark:text-slate-300 mt-1 uppercase tracking-wider font-mono">
             HIỆU CHỈNH (U/U_đm)² + DỰ PHÒNG 15% · IEC 60831 MCCB ≥ 1,35×I_TỤ · CỘNG HƯỞNG HÀI · TT 15/2014/TT-BCT
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 px-3 py-1.5 rounded-lg shadow-sm">
-          <span className="text-xs font-mono text-slate-700 dark:text-slate-300">Liên kết hệ thống:</span>
+        <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-1.5 rounded-lg shadow-sm">
+          <span className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200">Liên kết hệ thống:</span>
           <button
+            type="button"
+            aria-pressed={state.useSystemLink}
             onClick={() => onChange({ useSystemLink: !state.useSystemLink })}
-            className={`px-2.5 py-1 rounded text-xs font-bold font-mono transition-colors cursor-pointer ${state.useSystemLink ? "bg-emerald-600 text-white" : "bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200"}`}
+            className={`choice-btn px-2.5 py-1 text-xs font-mono ${state.useSystemLink ? "choice-btn-active-green" : "choice-btn-idle"}`}
           >
             {state.useSystemLink ? "BẬT (Linked)" : "TẮT (Nhập tay)"}
           </button>
@@ -112,18 +115,18 @@ export const Module2Panel: React.FC<Module2PanelProps> = ({ state, profile, m1Re
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* INPUT PANEL */}
         <div className="lg:col-span-5 card space-y-4">
-          <div className="card-title text-sm font-semibold tracking-wider text-slate-700 dark:text-slate-300 uppercase">
+          <div className="card-title text-sm font-semibold tracking-wider text-slate-800 dark:text-slate-200 uppercase">
             <span>Thông Số Tải &amp; Tủ Tụ Bù</span>
           </div>
 
           <div className="space-y-4">
             <div className="input-group">
-              <label className="input-label flex justify-between text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="input-label flex justify-between text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5">
                 <span>Công suất tải tác dụng P (kW)</span>
                 {state.useSystemLink && <span className="text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">[Lấy từ Module 1]</span>}
               </label>
               <CleanFormattedNumberInput
-                className={`inp ${state.useSystemLink ? "opacity-75 cursor-not-allowed bg-slate-100 dark:bg-slate-800/60" : ""}`}
+                className="inp"
                 value={state.useSystemLink && m1Result ? m1Result.activePowerKw : state.loadKw}
                 min={1}
                 allowDecimals={true}
@@ -134,12 +137,12 @@ export const Module2Panel: React.FC<Module2PanelProps> = ({ state, profile, m1Re
 
             <div className="grid grid-cols-2 gap-3">
               <div className="input-group">
-                <label className="input-label text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5 flex justify-between items-center">
+                <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 flex justify-between items-center">
                   <span>Cosφ Hiện Trạng</span>
                   {state.useSystemLink && <span className="text-emerald-700 dark:text-emerald-400 text-[10px] font-bold">[Từ M1]</span>}
                 </label>
                 <CleanFormattedNumberInput
-                  className={`inp ${state.useSystemLink ? "opacity-75 cursor-not-allowed bg-slate-100 dark:bg-slate-800/60" : ""}`}
+                  className="inp"
                   value={state.useSystemLink && m1Result ? m1Result.powerFactor : state.currentPf}
                   min={0.1}
                   max={0.99}
@@ -150,9 +153,9 @@ export const Module2Panel: React.FC<Module2PanelProps> = ({ state, profile, m1Re
               </div>
 
               <div className="input-group">
-                <label className="input-label text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5 block">Cosφ Mục Tiêu</label>
+                <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Cosφ Mục Tiêu</label>
                 <CleanFormattedNumberInput
-                  className={`inp ${state.useSystemLink ? "opacity-75 cursor-not-allowed bg-slate-100 dark:bg-slate-800/60" : ""}`}
+                  className="inp"
                   value={state.useSystemLink ? safeProfile.targetCosphi : state.targetPf}
                   min={0.5}
                   max={1.0}
@@ -306,42 +309,42 @@ export const Module2Panel: React.FC<Module2PanelProps> = ({ state, profile, m1Re
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-mono">
               <div className="p-2.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div className="text-slate-600 dark:text-slate-400 text-[11px]">Tải trạm MBA</div>
+                <div className="text-slate-700 dark:text-slate-300 text-[11px]">Tải trạm MBA</div>
                 <div className="font-bold text-slate-900 dark:text-slate-100 mt-0.5">
                   {result.loadKva.toFixed(1).replace(".", ",")} kVA ({result.transformerLoadPercent.toFixed(1).replace(".", ",")}%)
                 </div>
               </div>
 
               <div className="p-2.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div className="text-slate-600 dark:text-slate-400 text-[11px]">Cấu hình tủ đề xuất</div>
+                <div className="text-slate-700 dark:text-slate-300 text-[11px]">Cấu hình tủ đề xuất</div>
                 <div className="font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
                   {result.proposedTotalKvar} kVAr ({result.proposedStepCount}×{result.proposedStepSizeKvar}kVAr)
                 </div>
               </div>
 
               <div className="p-2.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div className="text-slate-600 dark:text-slate-400 text-[11px]">MCCB tổng tủ (≥1,35·I_tụ)</div>
+                <div className="text-slate-700 dark:text-slate-300 text-[11px]">MCCB tổng tủ (≥1,35·I_tụ)</div>
                 <div className="font-bold text-sky-700 dark:text-sky-400 mt-0.5">
                   {result.recommendedMccbIn} A (I_tụ = {result.proposedCapCurrentA.toFixed(1).replace(".", ",")}A)
                 </div>
               </div>
 
               <div className="p-2.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div className="text-slate-600 dark:text-slate-400 text-[11px]">Tăng áp đóng hết tụ (ΔU)</div>
+                <div className="text-slate-700 dark:text-slate-300 text-[11px]">Tăng áp đóng hết tụ (ΔU)</div>
                 <div className="font-bold text-amber-700 dark:text-amber-300 mt-0.5">
                   +{result.voltageRisePercent.toFixed(2).replace(".", ",")}% (S_sc={result.shortCircuitMva.toFixed(1).replace(".", ",")} MVA)
                 </div>
               </div>
 
               <div className="p-2.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div className="text-slate-600 dark:text-slate-400 text-[11px]">Bậc cộng hưởng hài h_r</div>
+                <div className="text-slate-700 dark:text-slate-300 text-[11px]">Bậc cộng hưởng hài h_r</div>
                 <div className="font-bold text-purple-700 dark:text-purple-300 mt-0.5">
                   h_r ≈ {result.harmonicResonanceOrder.toFixed(1).replace(".", ",")}
                 </div>
               </div>
 
               <div className="p-2.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div className="text-slate-600 dark:text-slate-400 text-[11px]">Biến dòng CT APFC đề xuất</div>
+                <div className="text-slate-700 dark:text-slate-300 text-[11px]">Biến dòng CT APFC đề xuất</div>
                 <div className="font-bold text-slate-900 dark:text-slate-100 mt-0.5">
                   {result.recommendedApfcCtPrimary} / 5 A
                 </div>
@@ -390,7 +393,7 @@ export const Module2Panel: React.FC<Module2PanelProps> = ({ state, profile, m1Re
           <div className="card space-y-4">
             <h3 className="card-title text-xs tracking-wider uppercase text-slate-700 dark:text-slate-300">So Sánh Hệ Số Cosφ Hiện Trạng, Tủ Hiện Hữu &amp; Mục Tiêu</h3>
             <div className="h-[200px] relative">
-              <Bar {...{ key: "m2-bar", data: barChartData, options: barChartOptions } as any} />
+              <Bar data={barChartData} options={barChartOptions as any} />
             </div>
 
             {result.hasOvercompensationRisk ? (

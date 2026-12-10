@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { Module1Results, Module2Results, Module3Results, CableResult, generateLoadSolarCurves, calculateModule3 } from "../utils/calculator";
 import { FullAppState, ProjectProfileState } from "../types";
+import { useIsDarkMode } from "../utils/useIsDarkMode";
 
 interface DashboardPanelProps {
   state: FullAppState;
@@ -18,6 +19,7 @@ interface DashboardPanelProps {
   onLoadScenario: (id: string) => void;
   onDeleteScenario: (id: string) => void;
   onUpdateProfile: (update: Partial<ProjectProfileState>) => void;
+  isDarkTheme?: boolean;
 }
 
 export const DashboardPanel: React.FC<DashboardPanelProps> = ({
@@ -30,6 +32,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
   onSaveScenario,
   onLoadScenario,
   onDeleteScenario,
+  isDarkTheme,
 }) => {
   const [scenarioNameInput, setScenarioNameInput] = React.useState("");
   const netLoadKw = Math.max(0, m1.activePowerKw - m3.inverterPowerKw);
@@ -122,14 +125,15 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
     });
   }
 
-  const isDark = typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : false;
-  const textColor = isDark ? "#e2e8f0" : "#1e293b";
-  const mutedTextColor = isDark ? "#cbd5e1" : "#334155";
-  const gridLineColor = isDark ? "#23354e" : "#e2e8f0";
+  const observedDark = useIsDarkMode();
+  const isDark = isDarkTheme ?? observedDark;
+  const textColor = isDark ? "#f1f5f9" : "#0f172a";
+  const mutedTextColor = isDark ? "#e2e8f0" : "#1e293b";
+  const gridLineColor = isDark ? "#2c4160" : "#e2e8f0";
   const tooltipBgColor = isDark ? "#0f172a" : "#ffffff";
-  const tooltipBorderColor = isDark ? "#23354e" : "#cbd5e1";
+  const tooltipBorderColor = isDark ? "#475569" : "#cbd5e1";
   const tooltipTitleColor = isDark ? "#f8fafc" : "#0f172a";
-  const tooltipBodyColor = isDark ? "#cbd5e1" : "#334155";
+  const tooltipBodyColor = isDark ? "#e2e8f0" : "#1e293b";
 
   const doughnutData = {
     labels: ["Tải tác dụng P (kW)", "Tải phản kháng Q (kvar)"],
@@ -354,7 +358,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
             <span className="text-[11px] font-bold text-sky-800 dark:text-sky-300 bg-sky-100 dark:bg-sky-950/60 px-2 py-0.5 rounded">Tổng quan hệ thống</span>
           </div>
           <div className="flex-1 relative min-h-[220px]">
-            <Doughnut {...{ key: "dashboard-doughnut", data: doughnutData, options: doughnutOptions } as any} />
+            <Doughnut data={doughnutData} options={doughnutOptions as any} />
           </div>
         </div>
 
@@ -367,7 +371,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
             </span>
           </div>
           <div className="flex-1 min-h-[220px] pt-4">
-            <Line {...{ key: "dashboard-line", data: lineChartData, options: lineChartOptions } as any} />
+            <Line data={lineChartData} options={lineChartOptions as any} />
           </div>
         </div>
       </div>
@@ -424,7 +428,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
                     <div className="flex-1">
                       <p>{alt.text}</p>
                       {alt.actionTab && (
-                        <span className="text-[11px] underline block mt-1 opacity-85 group-hover:opacity-100">
+                        <span className="text-[11px] underline block mt-1 font-semibold">
                           Nhấp để hiệu chỉnh trong Module
                         </span>
                       )}
@@ -435,7 +439,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 text-center text-[12px] text-slate-700 dark:text-slate-300 font-bold">
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 text-center text-[12px] text-slate-800 dark:text-slate-200 font-bold">
             Tải ròng sau Solar AC: <strong className="text-emerald-700 dark:text-emerald-400">{netLoadKw.toFixed(1).replace(".", ",")} kW</strong> · Vận hành bám tải thực tế
           </div>
         </div>
@@ -445,7 +449,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
       <div className="card space-y-4">
         <div className="card-title text-sm font-semibold tracking-wider text-slate-800 dark:text-slate-200 uppercase flex items-center justify-between">
           <span className="flex items-center gap-2"><ClipboardList className="w-4 h-4 text-sky-700 dark:text-sky-400" /> Lưu &amp; So Sánh Kịch Bản Dự Án (Tối đa 3 kịch bản)</span>
-          <span className="text-xs font-mono text-sky-700 dark:text-sky-400 font-bold">{state.scenarios?.length || 0} / 3 Đã Lưu</span>
+          <span className="text-xs font-mono text-sky-800 dark:text-sky-300 font-bold">{state.scenarios?.length || 0} / 3 Đã Lưu</span>
         </div>
 
         <div className="flex flex-col md:flex-row gap-3 items-center">
@@ -457,11 +461,12 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
             onChange={(e) => setScenarioNameInput(e.target.value)}
           />
           <button
+            type="button"
             onClick={() => {
               onSaveScenario(scenarioNameInput);
               setScenarioNameInput("");
             }}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2.5 px-4 rounded transition-colors cursor-pointer shrink-0"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2.5 px-4 rounded border border-emerald-700 transition-colors cursor-pointer shrink-0 focus:outline-none focus:ring-2 focus:ring-emerald-500"
           >
             Lưu Kịch Bản Hiện Tại
           </button>
@@ -472,10 +477,10 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
             {state.scenarios.map((sc) => {
               const scSolar = calculateModule3(sc.state.module3, sc.state.module1?.activePowerKw, sc.state.projectProfile).recSolarPowerKwp;
               return (
-                <div key={sc.id} className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-3 rounded-lg flex flex-col justify-between space-y-2">
+                <div key={sc.id} className="bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 p-3 rounded-lg flex flex-col justify-between space-y-2">
                   <div>
                     <div className="font-bold text-xs text-sky-800 dark:text-sky-300 truncate">{sc.name}</div>
-                    <div className="text-[10px] text-slate-600 dark:text-slate-400 font-mono mt-0.5">Lưu lúc: {sc.timestamp}</div>
+                    <div className="text-[10px] text-slate-700 dark:text-slate-300 font-mono mt-0.5">Lưu lúc: {sc.timestamp}</div>
                     <div className="text-[11px] font-mono text-slate-800 dark:text-slate-200 mt-1">
                       <div>P trạm: <strong>{(sc.state.module1?.activePowerKw ?? 58.7).toFixed(1).replace(".", ",")} kW</strong></div>
                       <div>Solar đề xuất: <strong>{scSolar.toFixed(1).replace(".", ",")} kWp</strong></div>

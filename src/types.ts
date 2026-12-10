@@ -80,19 +80,26 @@ export interface Module3State {
   peakSunHours: number; // PSH (h/ngày) - editable (North ~3.8, Central ~4.5, South ~5.0)
   performanceRatio: number; // PR (e.g. 0.80)
   daytimeAvgLoadKw: number; // kW average load in daylight
-  daytimeMinLoadKw: number; // kW peak minimum daytime load
+  daytimeMinLoadKw: number; // kW minimum daytime / holiday load
   operatingDaysPerYear: number; // Số ngày làm việc/năm (mặc định 300)
   actualLoadCurrent: number; // Current (A)
   pf: number; // Cosphi during daytime
   operatingHours: number; // hours of factory ops
   roofAreaSqM: number; // available Roof Area
-  usableRoofRatio: number; // e.g. 0.75 (75% usable roof)
+  roofLengthM: number; // Chiều dài mái (m)
+  roofWidthM: number; // Chiều rộng mái (m)
+  roofSizingMode: "dimensions" | "area"; // Tính từ Dài×Rộng hoặc chỉ nhập diện tích + %
+  roofSetbackM: number; // Khoảng lùi biên mái (m), mặc định 0.6m
+  panelGapMm: number; // Khe hở giữa tấm (mm), mặc định 20mm
+  walkwayWidthM: number; // Chiều rộng lối đi bảo trì (m), mặc định 0.6m
+  concreteTiltDeg: number; // Độ nghiêng dàn pin mái bê tông (°), mặc định 12°
+  usableRoofRatio: number; // e.g. 0.75 (75% usable roof when using area-only mode)
   roofType: "metal" | "concrete" | "deck";
   operationMode: "zero_export" | "self_consumption" | "unlimited"; // 3 phương án vận hành
   surplusFeedinRateVnd: number; // 844.8 đ/kWh (NĐ 58/2025 & NĐ 243/2026)
   electricityRateVnd: number; // standard or average cost (VND/kWh)
   installationCostPerKwpVnd: number; // VND per kWp installed (đ/kWp)
-  selectedPanelId?: string; // Longi, JA, Jinko, Risen, Aiko, Trina selection
+  selectedPanelId?: string;
   dcAcRatio: number; // e.g. 1.15
   useSystemLink: boolean;
 }
@@ -104,6 +111,9 @@ export interface SolarPanelData {
   powerWp: number;
   efficiency: number;
   dimensions: string;
+  lengthMm: number;
+  widthMm: number;
+  thicknessMm: number;
   area: number;
   weight: number;
   cellType: string;
@@ -111,13 +121,30 @@ export interface SolarPanelData {
 
 export const SOLAR_PANELS: SolarPanelData[] = [
   {
+    id: "longi-650-x10",
+    brand: "LONGi Hi-MO X10",
+    model: "LR7-72HVH-650M",
+    powerWp: 650,
+    efficiency: 24.1,
+    dimensions: "2382 × 1134 × 30 mm",
+    lengthMm: 2382,
+    widthMm: 1134,
+    thicknessMm: 30,
+    area: 2.701,
+    weight: 28.5,
+    cellType: "HPBC 2.0 Back-Contact Single Glass"
+  },
+  {
     id: "ja-630-bifacial",
     brand: "JA Solar",
     model: "JAM72D42-630/LB",
     powerWp: 630,
     efficiency: 22.5,
     dimensions: "2465 × 1134 × 30 mm",
-    area: 2.79,
+    lengthMm: 2465,
+    widthMm: 1134,
+    thicknessMm: 30,
+    area: 2.795,
     weight: 34.6,
     cellType: "N-type Double Glass Bifacial (16BB)"
   },
@@ -128,7 +155,10 @@ export const SOLAR_PANELS: SolarPanelData[] = [
     powerWp: 640,
     efficiency: 23.7,
     dimensions: "2382 × 1134 × 30 mm",
-    area: 2.70,
+    lengthMm: 2382,
+    widthMm: 1134,
+    thicknessMm: 30,
+    area: 2.701,
     weight: 28.5,
     cellType: "BC-Cell HPBC 2.0 Single Glass"
   },
@@ -139,7 +169,10 @@ export const SOLAR_PANELS: SolarPanelData[] = [
     powerWp: 605,
     efficiency: 23.42,
     dimensions: "2278 × 1134 × 30 mm",
-    area: 2.58,
+    lengthMm: 2278,
+    widthMm: 1134,
+    thicknessMm: 30,
+    area: 2.583,
     weight: 27.0,
     cellType: "Tiger Neo N-type Mono-facial"
   },
@@ -150,7 +183,10 @@ export const SOLAR_PANELS: SolarPanelData[] = [
     powerWp: 700,
     efficiency: 22.5,
     dimensions: "2384 × 1303 × 33 mm",
-    area: 3.11,
+    lengthMm: 2384,
+    widthMm: 1303,
+    thicknessMm: 33,
+    area: 3.106,
     weight: 38.7,
     cellType: "Vertex Dual Glass N-type TOPCon Ultimate"
   }
@@ -264,13 +300,20 @@ export const INITIAL_STATE: FullAppState = {
     pf: 0.85,
     operatingHours: 10,
     roofAreaSqM: 2500,
+    roofLengthM: 50,
+    roofWidthM: 50,
+    roofSizingMode: "dimensions",
+    roofSetbackM: 0.6,
+    panelGapMm: 20,
+    walkwayWidthM: 0.6,
+    concreteTiltDeg: 12,
     usableRoofRatio: 0.75,
     roofType: "metal",
     operationMode: "zero_export",
     surplusFeedinRateVnd: 844.8,
     electricityRateVnd: 2200,
     installationCostPerKwpVnd: 13500000, // 13.5M đ/kWp
-    selectedPanelId: "ja-630-bifacial",
+    selectedPanelId: "longi-650-x10",
     dcAcRatio: 1.15,
     useSystemLink: true
   },

@@ -42,16 +42,18 @@ export const Module4Panel: React.FC<Module4PanelProps> = ({ state, profile, m1Re
             <Layers className="w-5 h-5 text-sky-600 dark:text-sky-400" />
             <span>Module 4 — Tính Chọn Dây Cáp &amp; Sụt Áp IEC 60364-5-52</span>
           </h2>
-          <p className="section-subtitle text-xs text-slate-600 dark:text-slate-400 mt-1 uppercase tracking-wider font-mono">
+          <p className="section-subtitle text-xs text-slate-700 dark:text-slate-300 mt-1 uppercase tracking-wider font-mono">
             DÒNG CHO PHÉP Iz = I0 × k_nhiệt × k_nhóm · PHỐI HỢP BẢO VỆ Ib ≤ In ≤ Iz · CHỊU NHIỆT NGẮN MẠCH S ≥ Isc√t/k
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 px-3 py-1.5 rounded-lg shadow-sm">
-          <span className="text-xs font-mono text-slate-700 dark:text-slate-300">Liên kết Hồ sơ:</span>
+        <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-1.5 rounded-lg shadow-sm">
+          <span className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200">Liên kết Hồ sơ:</span>
           <button
+            type="button"
+            aria-pressed={state.useSystemLink}
             onClick={() => onChange({ useSystemLink: !state.useSystemLink })}
-            className={`px-2.5 py-1 rounded text-xs font-bold font-mono transition-colors cursor-pointer ${state.useSystemLink ? "bg-emerald-600 text-white" : "bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200"}`}
+            className={`choice-btn px-2.5 py-1 text-xs font-mono ${state.useSystemLink ? "choice-btn-active-green" : "choice-btn-idle"}`}
           >
             {state.useSystemLink ? "BẬT (Linked)" : "TẮT (Nhập tay)"}
           </button>
@@ -82,18 +84,18 @@ export const Module4Panel: React.FC<Module4PanelProps> = ({ state, profile, m1Re
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* INPUT PANEL */}
         <div className="lg:col-span-5 card space-y-4">
-          <div className="card-title text-sm font-semibold tracking-wider text-slate-700 dark:text-slate-300 uppercase">
+          <div className="card-title text-sm font-semibold tracking-wider text-slate-800 dark:text-slate-200 uppercase">
             <span>Thông Số Tuyến Cáp</span>
           </div>
 
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="input-group">
-                <label className="input-label text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5 block">
+                <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">
                   Tải thiết kế P (kW){state.useSystemLink && m1Result ? " [Từ M1]" : ""}
                 </label>
                 <CleanFormattedNumberInput
-                  className={`inp ${state.useSystemLink && m1Result ? "opacity-75 cursor-not-allowed bg-slate-100 dark:bg-slate-800/60" : ""}`}
+                  className="inp"
                   value={state.useSystemLink && m1Result ? m1Result.activePowerKw : state.loadKw}
                   min={1}
                   allowDecimals={true}
@@ -103,7 +105,7 @@ export const Module4Panel: React.FC<Module4PanelProps> = ({ state, profile, m1Re
               </div>
 
               <div className="input-group">
-                <label className="input-label text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5 block">Chiều dài L (m)</label>
+                <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Chiều dài L (m)</label>
                 <CleanFormattedNumberInput
                   className="inp"
                   value={state.cableLength}
@@ -115,27 +117,49 @@ export const Module4Panel: React.FC<Module4PanelProps> = ({ state, profile, m1Re
 
             <div className="grid grid-cols-2 gap-3">
               <div className="input-group">
-                <label className="input-label text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5 block">Vật liệu ruột dẫn</label>
-                <select
-                  className="inp text-xs"
-                  value={state.cableMaterial}
-                  onChange={(e) => onChange({ cableMaterial: e.target.value as any })}
-                >
-                  <option value="copper">Cáp Đồng (Cu)</option>
-                  <option value="aluminum">Cáp Nhôm (Al)</option>
-                </select>
+                <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Vật liệu ruột dẫn</label>
+                <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Vật liệu ruột dẫn">
+                  {[
+                    { id: "copper", label: "Đồng (Cu)" },
+                    { id: "aluminum", label: "Nhôm (Al)" }
+                  ].map((mat) => {
+                    const isActive = state.cableMaterial === mat.id;
+                    return (
+                      <button
+                        key={mat.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => onChange({ cableMaterial: mat.id as any })}
+                        className={`choice-btn py-2 px-2 text-xs font-mono ${isActive ? "choice-btn-active" : "choice-btn-idle"}`}
+                      >
+                        {mat.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="input-group">
-                <label className="input-label text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5 block">Vật liệu cách điện</label>
-                <select
-                  className="inp text-xs"
-                  value={state.insulationType}
-                  onChange={(e) => onChange({ insulationType: e.target.value as any })}
-                >
-                  <option value="xlpe">XLPE (90°C)</option>
-                  <option value="pvc">PVC (70°C)</option>
-                </select>
+                <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Vật liệu cách điện</label>
+                <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Vật liệu cách điện">
+                  {[
+                    { id: "xlpe", label: "XLPE (90°C)" },
+                    { id: "pvc", label: "PVC (70°C)" }
+                  ].map((ins) => {
+                    const isActive = state.insulationType === ins.id;
+                    return (
+                      <button
+                        key={ins.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => onChange({ insulationType: ins.id as any })}
+                        className={`choice-btn py-2 px-2 text-xs font-mono ${isActive ? "choice-btn-active" : "choice-btn-idle"}`}
+                      >
+                        {ins.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

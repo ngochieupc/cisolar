@@ -48,17 +48,19 @@ export const Module1Panel: React.FC<Module1PanelProps> = ({ state, profile, onCh
             <Zap className="w-5 h-5 text-sky-600 dark:text-sky-400" />
             <span>Module 1 — Kỹ Thuật Công Suất Điện 3 Pha</span>
           </h2>
-          <p className="section-subtitle text-xs text-slate-600 dark:text-slate-400 mt-1 uppercase tracking-wider font-mono">
+          <p className="section-subtitle text-xs text-slate-700 dark:text-slate-300 mt-1 uppercase tracking-wider font-mono">
             3 PHƯƠNG ÁN NHẬP (DÒNG 3 PHA / P+COSφ / S+COSφ) · CÂN BẰNG PHA · DÒNG TRUNG TÍNH · TẢI MBA
           </p>
         </div>
 
         {/* System Link Switch */}
-        <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 px-3 py-1.5 rounded-lg shadow-sm">
-          <span className="text-xs font-mono text-slate-700 dark:text-slate-300">Liên kết Hồ sơ dự án:</span>
+        <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-1.5 rounded-lg shadow-sm">
+          <span className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200">Liên kết Hồ sơ dự án:</span>
           <button
+            type="button"
+            aria-pressed={state.useSystemLink}
             onClick={() => onChange({ useSystemLink: !state.useSystemLink })}
-            className={`px-2.5 py-1 rounded text-xs font-bold font-mono transition-colors cursor-pointer ${state.useSystemLink ? "bg-emerald-600 text-white" : "bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200"}`}
+            className={`choice-btn px-2.5 py-1 text-xs font-mono ${state.useSystemLink ? "choice-btn-active-green" : "choice-btn-idle"}`}
           >
             {state.useSystemLink ? "BẬT (Linked)" : "TẮT (Nhập tay)"}
           </button>
@@ -88,27 +90,38 @@ export const Module1Panel: React.FC<Module1PanelProps> = ({ state, profile, onCh
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* INPUT PANEL */}
         <div className="lg:col-span-5 card space-y-4">
-          <div className="card-title text-sm font-semibold tracking-wider text-slate-700 dark:text-slate-300 uppercase flex justify-between items-center">
+          <div className="card-title text-sm font-semibold tracking-wider text-slate-800 dark:text-slate-200 uppercase flex justify-between items-center">
             <span>Dữ Liệu Đầu Vào</span>
-            <span className="text-[11px] text-sky-700 dark:text-sky-400 font-mono">
+            <span className="text-[11px] text-sky-800 dark:text-sky-300 font-mono">
               {state.useSystemLink ? "Đang lấy từ Hồ sơ dự án" : "Chế độ Nhập tay độc lập"}
             </span>
           </div>
 
           <div className="space-y-4">
             <div className="input-group">
-              <label className="input-label flex justify-between text-xs font-mono text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="input-label flex justify-between text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5">
                 <span>Phương án nhập liệu tải</span>
               </label>
-              <select
-                className="inp"
-                value={state.inputMode}
-                onChange={(e) => onChange({ inputMode: e.target.value as any })}
-              >
-                <option value="currents">1. Theo dòng 3 pha (IR, IS, IT)</option>
-                <option value="power">2. Theo Công suất tác dụng P + Cosφ</option>
-                <option value="apparent">3. Theo Công suất biểu kiến S + Cosφ</option>
-              </select>
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Phương án nhập liệu tải">
+                {[
+                  { id: "currents", label: "1. Dòng R/S/T" },
+                  { id: "power", label: "2. P + Cosφ" },
+                  { id: "apparent", label: "3. S + Cosφ" }
+                ].map((m) => {
+                  const isActive = state.inputMode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => onChange({ inputMode: m.id as any })}
+                      className={`choice-btn py-2 px-2 text-xs font-mono ${isActive ? "choice-btn-active" : "choice-btn-idle"}`}
+                    >
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {!state.useSystemLink && (
@@ -269,19 +282,19 @@ export const Module1Panel: React.FC<Module1PanelProps> = ({ state, profile, onCh
             <div className="font-bold text-sky-800 dark:text-sky-400 uppercase">So Sánh Dòng Điện Thực Tế (VN 380V vs Nhật Bản 200V)</div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="bg-white dark:bg-slate-950 p-2.5 rounded border border-slate-200 dark:border-slate-800">
-                <div className="text-slate-600 dark:text-slate-400 text-[11px]">Tại 200V (Nhật Bản):</div>
+                <div className="text-slate-700 dark:text-slate-300 text-[11px]">Tại 200V (Nhật Bản):</div>
                 <div className="text-emerald-700 dark:text-emerald-400 font-bold text-base mt-0.5">I ≈ {currentAt200V.toFixed(1).replace(".", ",")} A</div>
-                <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">P = {sampleP.toFixed(1).replace(".", ",")} kW, cosφ = {sampleCos}</div>
+                <div className="text-[10px] text-slate-700 dark:text-slate-300 mt-0.5">P = {sampleP.toFixed(1).replace(".", ",")} kW, cosφ = {sampleCos}</div>
               </div>
               <div className="bg-white dark:bg-slate-950 p-2.5 rounded border border-slate-200 dark:border-slate-800">
-                <div className="text-slate-600 dark:text-slate-400 text-[11px]">Tại 380V (Việt Nam):</div>
+                <div className="text-slate-700 dark:text-slate-300 text-[11px]">Tại 380V (Việt Nam):</div>
                 <div className="text-sky-700 dark:text-sky-400 font-bold text-base mt-0.5">I ≈ {currentAt380V.toFixed(1).replace(".", ",")} A</div>
-                <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">Cùng công suất P &amp; cosφ</div>
+                <div className="text-[10px] text-slate-700 dark:text-slate-300 mt-0.5">Cùng công suất P &amp; cosφ</div>
               </div>
               <div className="bg-white dark:bg-slate-950 p-2.5 rounded border border-slate-200 dark:border-slate-800">
-                <div className="text-slate-600 dark:text-slate-400 text-[11px]">Tỉ lệ dòng điện:</div>
+                <div className="text-slate-700 dark:text-slate-300 text-[11px]">Tỉ lệ dòng điện:</div>
                 <div className="text-amber-700 dark:text-amber-400 font-bold text-base mt-0.5">≈ {ratioVal.toFixed(2).replace(".", ",")} lần</div>
-                <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">Cáp &amp; MCCB cần chọn lớn hơn</div>
+                <div className="text-[10px] text-slate-700 dark:text-slate-300 mt-0.5">Cáp &amp; MCCB cần chọn lớn hơn</div>
               </div>
             </div>
             <div className="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed border-t border-slate-200 dark:border-slate-800 pt-2">

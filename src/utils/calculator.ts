@@ -354,6 +354,41 @@ export function calculateModule2(inputs?: Module2State, m1Result?: Module1Result
 // ==========================================
 // MODULE 3 — SOLAR ROOFTOP MÔ PHỎNG GIỜ & TỐI ƯU NPV
 // ==========================================
+export interface RoofLayoutOption {
+  orientation: "portrait" | "landscape";
+  orientationLabel: string;
+  cols: number;
+  rows: number;
+  panelCount: number;
+  dcKwp: number;
+  occupiedAreaSqM: number;
+  rowPitchM: number;
+  walkwayCountL: number;
+  walkwayCountW: number;
+}
+
+export interface RoofLayoutAnalysis {
+  sizingMode: "dimensions" | "area";
+  roofType: "metal" | "concrete" | "deck";
+  grossAreaSqM: number;
+  netLengthM: number;
+  netWidthM: number;
+  setbackM: number;
+  gapMm: number;
+  walkwayWidthM: number;
+  concreteTiltDeg: number;
+  chosenOrientation: "portrait" | "landscape";
+  chosenOrientationLabel: string;
+  cols: number;
+  rows: number;
+  maxPanels: number;
+  maxDcKwp: number;
+  occupiedPanelAreaSqM: number;
+  effectiveUsableRatio: number;
+  portraitOption: RoofLayoutOption;
+  landscapeOption: RoofLayoutOption;
+}
+
 export interface SolarScenarioOption {
   key: "min_load" | "optimal_npv" | "max_limit";
   label: string;
@@ -364,6 +399,9 @@ export interface SolarScenarioOption {
   selfConsumptionPercent: number;
   curtailedOrSurplusMwh: number;
   paybackYears: number;
+  discountedPaybackYears: number;
+  isPaybackWithin20Years: boolean;
+  irrPercent: number;
   npvVnd: number;
 }
 
@@ -383,11 +421,17 @@ export interface Module3Results {
   capitalCostVnd: number;
   paybackPeriodYears: number;
   discountedPaybackYears: number;
+  isPaybackWithin20Years: boolean;
   npvVnd: number;
   irrPercent: number;
+  loadBasisKw: number;
   areaLimitKwp: number;
   mbaLimitDcKwp: number;
   maxAllowedDcKwp: number;
+  controllingFactor: "roof" | "transformer" | "load_economy";
+  controllingFactorLabel: string;
+  controllingFactorDetail: string;
+  roofLayout: RoofLayoutAnalysis;
   isTransformerOverloaded: boolean;
   hasEvnFeedinRisk: boolean;
   lowPfRiskAfterSolar: boolean;
@@ -421,6 +465,165 @@ function pickStandardInverterKw(targetAcKw: number, maxAcCapKw: number): number 
   return Math.min(best, maxAcCapKw);
 }
 
+export function calculateRoofLayout(inputs: Module3State, panel: any): RoofLayoutAnalysis {
+  const sizingMode = inputs.roofSizingMode ?? "dimensions";
+  const roofType = inputs.roofType ?? "metal";
+  const lengthM = Math.max(4, inputs.roofLengthM ?? 50);
+  const widthM = Math.max(4, inputs.roofWidthM ?? 50);
+  const grossAreaSqM = sizingMode === "dimensions"
+    ? lengthM * widthM
+    : Math.max(10, inputs.roofAreaSqM ?? 2500);
+  const setbackM = Math.max(0, Math.min(3, inputs.roofSetbackM ?? 0.6));
+  const gapMm = Math.max(0, Math.min(100, inputs.panelGapMm ?? 20));
+  const gapM = gapMm / 1000;
+  const walkwayWidthM = Math.max(0, Math.min(2, inputs.walkwayWidthM ?? 0.6));
+  const concreteTiltDeg = Math.max(0, Math.min(35, inputs.concreteTiltDeg ?? 12));
+
+  const modLenM = (panel.lengthMm || 2382) / 1000;
+  const modWidM = (panel.widthMm || 1134) / 1000;
+  const panelKw = (panel.powerWp || 650) / 1000;
+  const panelArea = panel.area || (modLenM * modWidM);
+
+  const usableSpanL = Math.max(0, lengthM - 2 * setbackM);
+  const usableSpanW = Math.max(0, widthM - 2 * setbackM);
+  // 1 maintenance walkway per every 25 m span beyond 25 m
+  const walkwayCountL = walkwayWidthM > 0 ? Math.floor(usableSpanL / 25) : 0;
+  const walkwayCountW = walkwayWidthM > 0 ? Math.floor(usableSpanW / 25) : 0;
+  const netLengthM = Math.max(0, usableSpanL - walkwayCountL * walkwayWidthM);
+  const netWidthM = Math.max(0, usableSpanW - walkwayCountW * walkwayWidthM);
+
+  // Winter solstice 09:00/15:00 solar altitude for non-shading inter-row pitch on flat concrete roof
+  const sunAltDeg = inputs.region === "north" ? 42 : inputs.region === "central" ? 46 : 51;
+  const tiltRad = (concreteTiltDeg * Math.PI) / 180;
+  const sunAltRad = (sunAltDeg * Math.PI) / 180;
+
+  const computeOption = (orientation: "portrait" | "landscape"): RoofLayoutOption => {
+    const colModM = orientation === "portrait" ? modWidM : modLenM;
+    const rowModM = orientation === "portrait" ? modLenM : modWidM;
+
+    const cols = netLengthM >= colModM ? Math.floor((netLengthM - colModM) / (colModM + gapM)) + 1 : 0;
+
+    let rows = 0;
+    let rowPitchM = rowModM + gapM;
+    let actualRowWalkways = walkwayCountW;
+
+    if (roofType === "concrete" && concreteTiltDeg > 0) {
+      // For tilted concrete roof racks, shading clearance between rows also serves as O&M aisle
+      const projectedSpan = rowModM * Math.cos(tiltRad);
+      const shadowLength = (rowModM * Math.sin(tiltRad)) / Math.tan(sunAltRad);
+      rowPitchM = Math.max(rowModM + gapM, projectedSpan + shadowLength);
+      actualRowWalkways = 0;
+      rows = usableSpanW >= projectedSpan ? Math.floor((usableSpanW - projectedSpan) / rowPitchM) + 1 : 0;
+    } else {
+      rows = netWidthM >= rowModM ? Math.floor((netWidthM - rowModM) / rowPitchM) + 1 : 0;
+    }
+
+    const panelCount = cols * rows;
+    const occupiedAreaSqM = panelCount * panelArea;
+    return {
+      orientation,
+      orientationLabel: orientation === "portrait" ? "Đặt dọc (Portrait)" : "Đặt ngang (Landscape)",
+      cols,
+      rows,
+      panelCount,
+      dcKwp: panelCount * panelKw,
+      occupiedAreaSqM,
+      rowPitchM,
+      walkwayCountL,
+      walkwayCountW: actualRowWalkways
+    };
+  };
+
+  const portraitOption = computeOption("portrait");
+  const landscapeOption = computeOption("landscape");
+  const bestOption = landscapeOption.panelCount > portraitOption.panelCount ? landscapeOption : portraitOption;
+
+  if (sizingMode === "area") {
+    const manualRatio = Math.max(0.1, Math.min(1.0, inputs.usableRoofRatio ?? 0.75));
+    const maxPanelsByArea = Math.max(1, Math.floor((grossAreaSqM * manualRatio) / panelArea));
+    return {
+      sizingMode: "area",
+      roofType,
+      grossAreaSqM,
+      netLengthM,
+      netWidthM,
+      setbackM,
+      gapMm,
+      walkwayWidthM,
+      concreteTiltDeg,
+      chosenOrientation: bestOption.orientation,
+      chosenOrientationLabel: "Theo tỷ lệ diện tích",
+      cols: bestOption.cols,
+      rows: bestOption.rows,
+      maxPanels: maxPanelsByArea,
+      maxDcKwp: maxPanelsByArea * panelKw,
+      occupiedPanelAreaSqM: maxPanelsByArea * panelArea,
+      effectiveUsableRatio: manualRatio,
+      portraitOption,
+      landscapeOption
+    };
+  }
+
+  const maxPanels = Math.max(1, bestOption.panelCount);
+  const occupiedPanelAreaSqM = maxPanels * panelArea;
+  const effectiveUsableRatio = grossAreaSqM > 0 ? Math.min(1, occupiedPanelAreaSqM / grossAreaSqM) : 0;
+
+  return {
+    sizingMode: "dimensions",
+    roofType,
+    grossAreaSqM,
+    netLengthM,
+    netWidthM,
+    setbackM,
+    gapMm,
+    walkwayWidthM,
+    concreteTiltDeg,
+    chosenOrientation: bestOption.orientation,
+    chosenOrientationLabel: bestOption.orientationLabel,
+    cols: bestOption.cols,
+    rows: bestOption.rows,
+    maxPanels,
+    maxDcKwp: maxPanels * panelKw,
+    occupiedPanelAreaSqM,
+    effectiveUsableRatio,
+    portraitOption,
+    landscapeOption
+  };
+}
+
+function solveIrrBisection(cashFlows: number[]): number {
+  if (cashFlows.length < 2) return 0;
+  const npvAt = (r: number) => {
+    let total = 0;
+    for (let t = 0; t < cashFlows.length; t++) {
+      total += cashFlows[t] / Math.pow(1 + r, t);
+    }
+    return total;
+  };
+
+  let low = -0.9;
+  let high = 3.0;
+  const npvLow = npvAt(low);
+  const npvHigh = npvAt(high);
+
+  if (npvLow < 0 && npvHigh < 0) return -50;
+  if (npvLow > 0 && npvHigh > 0) return 300;
+
+  for (let i = 0; i < 80; i++) {
+    const mid = (low + high) / 2;
+    const val = npvAt(mid);
+    if (Math.abs(val) < 1) {
+      return mid * 100;
+    }
+    if (val > 0) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return ((low + high) / 2) * 100;
+}
+
 interface EvaluatedSolarCandidate {
   panelCount: number;
   dcKwp: number;
@@ -435,6 +638,7 @@ interface EvaluatedSolarCandidate {
   capitalCostVnd: number;
   paybackPeriodYears: number;
   discountedPaybackYears: number;
+  isPaybackWithin20Years: boolean;
   npvVnd: number;
   irrPercent: number;
 }
@@ -488,17 +692,20 @@ function evaluateSolarSystem(
 
   const annualElectricitySavedVnd = annualSelfConsumedKwh * electricityRateVnd;
   const annualSurplusRevenueVnd = annualSoldSurplusKwh * surplusRateVnd;
-  const totalAnnualBenefitVnd = annualElectricitySavedVnd + annualSurplusRevenueVnd;
+  const yr1OmCost = dcKwp * installationCostPerKwpVnd * 0.01;
+  const yr1NetBenefit = annualElectricitySavedVnd + annualSurplusRevenueVnd - yr1OmCost;
 
   const capitalCostVnd = dcKwp * installationCostPerKwpVnd;
-  const paybackPeriodYears = totalAnnualBenefitVnd > 0 ? capitalCostVnd / totalAnnualBenefitVnd : 99;
+  const paybackPeriodYears = yr1NetBenefit > 0 ? capitalCostVnd / yr1NetBenefit : 99;
 
-  let npvVnd = -capitalCostVnd;
-  let cumulativeCash = -capitalCostVnd;
-  let discountedPaybackYears = paybackPeriodYears;
   const discountRate = 0.08;
   const tariffInflation = 0.02;
   const degradation = 0.005;
+
+  let cumDiscounted = -capitalCostVnd;
+  let discountedPaybackYears = 20;
+  let isPaybackWithin20Years = false;
+  const cashFlows: number[] = [-capitalCostVnd];
 
   for (let yr = 1; yr <= 20; yr++) {
     const yrScale = Math.pow(1 - degradation, yr - 1);
@@ -507,15 +714,20 @@ function evaluateSolarSystem(
     const yrSurplusRev = annualSoldSurplusKwh * yrScale * surplusRateVnd;
     const yrOmCost = capitalCostVnd * 0.01;
     const yrNet = yrSaved + yrSurplusRev - yrOmCost;
+    cashFlows.push(yrNet);
+
     const discounted = yrNet / Math.pow(1 + discountRate, yr);
-    npvVnd += discounted;
-    cumulativeCash += yrNet;
-    if (cumulativeCash >= 0 && discountedPaybackYears === paybackPeriodYears) {
-      discountedPaybackYears = yr;
+    const prevCum = cumDiscounted;
+    cumDiscounted += discounted;
+
+    if (!isPaybackWithin20Years && cumDiscounted >= 0 && discounted > 0) {
+      discountedPaybackYears = (yr - 1) + (-prevCum) / discounted;
+      isPaybackWithin20Years = true;
     }
   }
 
-  const irrPercent = capitalCostVnd > 0 ? (totalAnnualBenefitVnd / capitalCostVnd) * 100 * 0.85 : 0;
+  const npvVnd = cumDiscounted;
+  const irrPercent = solveIrrBisection(cashFlows);
 
   return {
     panelCount,
@@ -530,7 +742,8 @@ function evaluateSolarSystem(
     annualSurplusRevenueVnd,
     capitalCostVnd,
     paybackPeriodYears,
-    discountedPaybackYears,
+    discountedPaybackYears: isPaybackWithin20Years ? discountedPaybackYears : 20,
+    isPaybackWithin20Years,
     npvVnd,
     irrPercent
   };
@@ -543,24 +756,21 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
   const daytimeAvgLoadKw = Math.max(1, (safeInputs.useSystemLink && module1AvgKw) ? module1AvgKw : (safeInputs.daytimeAvgLoadKw ?? 350));
   const daytimeMinLoadKw = Math.max(0, safeInputs.daytimeMinLoadKw ?? 150);
   const operatingDaysPerYear = Math.max(1, Math.min(365, safeInputs.operatingDaysPerYear ?? 300));
-  const roofAreaSqM = Math.max(10, safeInputs.roofAreaSqM ?? 2500);
-  const usableRatio = Math.max(0.1, Math.min(1.0, safeInputs.usableRoofRatio ?? 0.75));
   const operationMode = safeInputs.operationMode ?? "zero_export";
   const electricityRateVnd = safeInputs.electricityRateVnd ?? 2200;
   const surplusRateVnd = safeInputs.surplusFeedinRateVnd ?? 844.8;
   const installationCostPerKwpVnd = safeInputs.installationCostPerKwpVnd ?? 13500000;
-  const selectedPanelId = safeInputs.selectedPanelId ?? "ja-630-bifacial";
+  const selectedPanelId = safeInputs.selectedPanelId ?? "longi-650-x10";
   const psh = Math.max(1.0, safeInputs.peakSunHours ?? 5.0);
   const pr = Math.max(0.4, Math.min(0.95, safeInputs.performanceRatio ?? 0.80));
   const dcAcRatio = Math.max(0.8, Math.min(1.5, safeInputs.dcAcRatio || 1.15));
 
   const panel = SOLAR_PANELS.find(p => p.id === selectedPanelId) || SOLAR_PANELS[0];
-  const panelKw = (panel.powerWp || 630) / 1000;
-  const panelArea = panel.area || 2.79;
+  const panelKw = (panel.powerWp || 650) / 1000;
 
-  const effectiveArea = roofAreaSqM * usableRatio;
-  const maxPanelsByArea = Math.max(1, Math.floor(effectiveArea / panelArea));
-  const areaLimitKwp = maxPanelsByArea * panelKw;
+  const roofLayout = calculateRoofLayout(safeInputs, panel);
+  const maxPanelsByArea = roofLayout.maxPanels;
+  const areaLimitKwp = roofLayout.maxDcKwp;
 
   // TT 05/2025/TT-BCT: total LV solar AC power cannot exceed transformer capacity S_mba
   const transformerKva = Math.max(10, safeProfile.transformerKva || 1000);
@@ -569,13 +779,14 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
   const maxAllowedPanels = Math.max(1, Math.min(maxPanelsByArea, maxPanelsByMba));
   const maxAllowedDcKwp = maxAllowedPanels * panelKw;
 
-  // 1) Scenario A: Bám tải tối thiểu (Peak noon solar <= daytimeMinLoadKw * 0.95)
-  const peakSolarCoeff = DAYLIGHT_SOLAR_WEIGHTS[6] * psh * pr; // kW noon AC per 1 kWp DC
+  // 1) Reference Scenario A: Bám tải tối thiểu (Peak noon solar <= daytimeMinLoadKw * 0.95)
+  // NOTE: daytimeMinLoadKw is NEVER used to cap optimal recommendation — only used for holiday load & reference scenario.
+  const peakSolarCoeff = DAYLIGHT_SOLAR_WEIGHTS[6] * psh * pr;
   const minLoadTargetKwp = peakSolarCoeff > 0 ? (daytimeMinLoadKw * 0.95) / peakSolarCoeff : daytimeMinLoadKw * 0.95;
   const minLoadPanels = Math.max(1, Math.min(maxAllowedPanels, Math.round(minLoadTargetKwp / panelKw)));
 
-  // 2) Scan candidate panel counts across [1 .. maxAllowedPanels] to find maximum 20-year NPV
-  const scanStep = Math.max(1, Math.floor(maxAllowedPanels / 120));
+  // 2) Scan candidate panel counts across [1 .. maxAllowedPanels] driven by daytimeAvgLoadKw & 20-year NPV
+  const scanStep = Math.max(1, Math.floor(maxAllowedPanels / 150));
   let bestCandidate: EvaluatedSolarCandidate | null = null;
   const candidatePanelCounts = new Set<number>();
   for (let n = 1; n <= maxAllowedPanels; n += scanStep) {
@@ -595,7 +806,7 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
     }
   }
 
-  // Refine search around bestCandidate
+  // Refine local search around bestCandidate
   if (bestCandidate && scanStep > 1) {
     const startN = Math.max(1, bestCandidate.panelCount - scanStep);
     const endN = Math.min(maxAllowedPanels, bestCandidate.panelCount + scanStep);
@@ -623,10 +834,31 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
     surplusRateVnd, installationCostPerKwpVnd
   );
 
+  // Determine the true controlling factor for the recommendation
+  let controllingFactor: "roof" | "transformer" | "load_economy" = "load_economy";
+  let controllingFactorLabel = "Kinh tế theo tải trung bình";
+  let controllingFactorDetail = `Tối ưu NPV 20 năm đạt đỉnh theo tải trung bình ban ngày ${daytimeAvgLoadKw.toFixed(1).replace(".", ",")} kW — không cần lắp kín toàn bộ mái/MBA.`;
+
+  if (optimal.panelCount >= maxAllowedPanels) {
+    if (maxPanelsByArea < maxPanelsByMba) {
+      controllingFactor = "roof";
+      controllingFactorLabel = "Giới hạn Mái thực tế";
+      controllingFactorDetail = `Bị khống chế bởi mặt bằng mái (${roofLayout.cols}×${roofLayout.rows} = ${maxPanelsByArea.toLocaleString("vi-VN")} tấm = ${areaLimitKwp.toFixed(1).replace(".", ",")} kWp), thấp hơn trần MBA (${mbaLimitDcKwp.toFixed(1).replace(".", ",")} kWp).`;
+    } else if (maxPanelsByMba < maxPanelsByArea) {
+      controllingFactor = "transformer";
+      controllingFactorLabel = "Giới hạn Máy biến áp (S_mba)";
+      controllingFactorDetail = `Bị khống chế bởi S_mba = ${transformerKva.toLocaleString("vi-VN")} kVA theo TT 05/2025/TT-BCT (trần DC ${mbaLimitDcKwp.toFixed(1).replace(".", ",")} kWp), dù mái lắp được tới ${areaLimitKwp.toFixed(1).replace(".", ",")} kWp.`;
+    } else {
+      controllingFactor = "roof";
+      controllingFactorLabel = "Giới hạn Mái & MBA";
+      controllingFactorDetail = `Giới hạn mái (${areaLimitKwp.toFixed(1).replace(".", ",")} kWp) trùng với giới hạn MBA (${mbaLimitDcKwp.toFixed(1).replace(".", ",")} kWp).`;
+    }
+  }
+
   const scenarios: SolarScenarioOption[] = [
     {
       key: "min_load",
-      label: "Bám tải tối thiểu",
+      label: "Bám tải tối thiểu (Tham khảo)",
       panelCount: minScenario.panelCount,
       dcKwp: minScenario.dcKwp,
       inverterKw: minScenario.inverterKw,
@@ -634,6 +866,9 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
       selfConsumptionPercent: minScenario.selfConsumptionRatio * 100,
       curtailedOrSurplusMwh: minScenario.annualClippedOrSurplusKwh / 1000,
       paybackYears: minScenario.paybackPeriodYears,
+      discountedPaybackYears: minScenario.discountedPaybackYears,
+      isPaybackWithin20Years: minScenario.isPaybackWithin20Years,
+      irrPercent: minScenario.irrPercent,
       npvVnd: minScenario.npvVnd
     },
     {
@@ -646,6 +881,9 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
       selfConsumptionPercent: optimal.selfConsumptionRatio * 100,
       curtailedOrSurplusMwh: optimal.annualClippedOrSurplusKwh / 1000,
       paybackYears: optimal.paybackPeriodYears,
+      discountedPaybackYears: optimal.discountedPaybackYears,
+      isPaybackWithin20Years: optimal.isPaybackWithin20Years,
+      irrPercent: optimal.irrPercent,
       npvVnd: optimal.npvVnd
     },
     {
@@ -658,6 +896,9 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
       selfConsumptionPercent: maxScenario.selfConsumptionRatio * 100,
       curtailedOrSurplusMwh: maxScenario.annualClippedOrSurplusKwh / 1000,
       paybackYears: maxScenario.paybackPeriodYears,
+      discountedPaybackYears: maxScenario.discountedPaybackYears,
+      isPaybackWithin20Years: maxScenario.isPaybackWithin20Years,
+      irrPercent: maxScenario.irrPercent,
       npvVnd: maxScenario.npvVnd
     }
   ];
@@ -683,11 +924,17 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
     capitalCostVnd: optimal.capitalCostVnd,
     paybackPeriodYears: optimal.paybackPeriodYears,
     discountedPaybackYears: optimal.discountedPaybackYears,
+    isPaybackWithin20Years: optimal.isPaybackWithin20Years,
     npvVnd: optimal.npvVnd,
     irrPercent: optimal.irrPercent,
+    loadBasisKw: daytimeAvgLoadKw,
     areaLimitKwp,
     mbaLimitDcKwp,
     maxAllowedDcKwp,
+    controllingFactor,
+    controllingFactorLabel,
+    controllingFactorDetail,
+    roofLayout,
     isTransformerOverloaded,
     hasEvnFeedinRisk,
     lowPfRiskAfterSolar,

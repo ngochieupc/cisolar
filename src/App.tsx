@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, ErrorInfo, ReactNode } from "react";
 import { 
   Zap, Sun, Moon, Home, Layers, BatteryCharging, Info, 
@@ -471,14 +472,14 @@ function MainApp() {
         {/* Dynamic page container */}
         <div className="px-4 md:px-6 pt-4 max-w-[1600px] w-full mx-auto">
           <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 shadow-sm">
-            <span className="font-bold text-sm text-slate-800 dark:text-slate-100 pb-2">Hồ sơ dự án</span>
-            <label className="text-xs text-slate-500">Tên dự án
-              <input aria-label="Tên dự án" className="block mt-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent px-2 py-1.5 text-sm min-w-[180px]" value={appState.projectProfile.projectName} onChange={(e) => setAppState(prev => ({ ...prev, projectProfile: { ...prev.projectProfile, projectName: e.target.value } }))} />
+            <span className="font-bold text-sm text-slate-900 dark:text-slate-100 pb-2">Hồ sơ dự án</span>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Tên dự án
+              <input aria-label="Tên dự án" className="block mt-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2 py-1.5 text-sm min-w-[180px]" value={appState.projectProfile.projectName} onChange={(e) => setAppState(prev => ({ ...prev, projectProfile: { ...prev.projectProfile, projectName: e.target.value } }))} />
             </label>
-            <label className="text-xs text-slate-500">Hệ điện (Preset)
-              <select 
-                aria-label="Hệ điện Preset" 
-                className="block mt-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent px-2 py-1.5 text-sm font-bold text-sky-600 dark:text-sky-400"
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Hệ điện (Preset)
+              <select
+                aria-label="Hệ điện Preset"
+                className="block mt-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 px-2 py-1.5 text-sm font-bold text-sky-700 dark:text-sky-400"
                 value={appState.projectProfile.systemPreset || "vn_380"}
                 onChange={(e) => handleSystemPresetChange(e.target.value)}
               >
@@ -490,24 +491,24 @@ function MainApp() {
                 <option value="jp_210_60">Nhật Bản 3 pha 210V/60Hz (3P3W ĐD Thiết Bị)</option>
               </select>
             </label>
-            <div className="text-[11px] font-mono text-slate-400 pb-1.5 px-2 bg-slate-100 dark:bg-slate-800 rounded">
-              <div>U = <strong className="text-slate-200">{appState.projectProfile.voltage}V</strong> | f = <strong className="text-slate-200">{appState.projectProfile.frequency || 50}Hz</strong></div>
-              <div>Kiểu: <strong className="text-sky-400">{appState.projectProfile.systemType || "3P4W"}</strong></div>
+            <div className="text-[11px] font-mono text-slate-700 dark:text-slate-300 py-1 px-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded">
+              <div>U = <strong className="text-slate-900 dark:text-slate-100">{appState.projectProfile.voltage}V</strong> | f = <strong className="text-slate-900 dark:text-slate-100">{appState.projectProfile.frequency || 50}Hz</strong></div>
+              <div>Kiểu: <strong className="text-sky-700 dark:text-sky-400">{appState.projectProfile.systemType || "3P4W"}</strong></div>
             </div>
-            <label className="text-xs text-slate-500">S_mba (kVA)
-              <input aria-label="Công suất máy biến áp S_mba" type="number" className="block mt-1 w-28 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent px-2 py-1.5 text-sm" value={appState.projectProfile.transformerKva} onChange={(e) => { const v = Number(e.target.value) || 0; setAppState(prev => ({ ...prev, projectProfile: { ...prev.projectProfile, transformerKva: v }, module1: { ...prev.module1, transformerKva: v } })); }} />
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">S_mba (kVA)
+              <input aria-label="Công suất máy biến áp S_mba" type="number" className="block mt-1 w-28 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2 py-1.5 text-sm font-bold" value={appState.projectProfile.transformerKva} onChange={(e) => { const v = Number(e.target.value) || 0; setAppState(prev => ({ ...prev, projectProfile: { ...prev.projectProfile, transformerKva: v }, module1: { ...prev.module1, transformerKva: v } })); }} />
             </label>
-            <label className="text-xs text-slate-500">uk%
-              <input aria-label="Điện áp ngắn mạch uk" type="number" step="0.1" className="block mt-1 w-20 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent px-2 py-1.5 text-sm" value={appState.projectProfile.transformerUkPercent} onChange={(e) => { const v = Number(e.target.value.replace(',', '.')) || 0; setAppState(prev => ({ ...prev, projectProfile: { ...prev.projectProfile, transformerUkPercent: v }, module1: { ...prev.module1, transformerUkPercent: v } })); }} />
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">uk%
+              <input aria-label="Điện áp ngắn mạch uk" type="number" step="0.1" className="block mt-1 w-20 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2 py-1.5 text-sm font-bold" value={appState.projectProfile.transformerUkPercent} onChange={(e) => { const v = Number(e.target.value.replace(',', '.')) || 0; setAppState(prev => ({ ...prev, projectProfile: { ...prev.projectProfile, transformerUkPercent: v } })); }} />
             </label>
-            <label className="text-xs text-slate-500">cosφ mục tiêu
-              <input aria-label="Hệ số công suất mục tiêu" type="number" step="0.01" min="0.5" max="1" className="block mt-1 w-24 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent px-2 py-1.5 text-sm" value={appState.projectProfile.targetCosphi} onChange={(e) => { const v = Number(e.target.value.replace(',', '.')) || 0; setAppState(prev => ({ ...prev, projectProfile: { ...prev.projectProfile, targetCosphi: v }, module2: { ...prev.module2, targetPf: v } })); }} />
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">cosφ mục tiêu
+              <input aria-label="Hệ số công suất mục tiêu" type="number" step="0.01" min="0.5" max="1" className="block mt-1 w-24 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2 py-1.5 text-sm font-bold" value={appState.projectProfile.targetCosphi} onChange={(e) => { const v = Number(e.target.value.replace(',', '.')) || 0; setAppState(prev => ({ ...prev, projectProfile: { ...prev.projectProfile, targetCosphi: v }, module2: { ...prev.module2, targetPf: v } })); }} />
             </label>
           </div>
         </div>
       <main className="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto">
           {activeTab === "dashboard" && (
-            <DashboardPanel 
+            <DashboardPanel
               state={appState}
               m1={m1Res}
               m2={m2Res}
@@ -522,43 +523,43 @@ function MainApp() {
           )}
 
           {activeTab === "m1" && (
-            <Module1Panel 
-              state={appState.module1} 
+            <Module1Panel
+              state={appState.module1}
               profile={appState.projectProfile}
-              onChange={setM1} 
+              onChange={setM1}
             />
           )}
 
           {activeTab === "m2" && (
-            <Module2Panel 
-              state={appState.module2} 
+            <Module2Panel
+              state={appState.module2}
               profile={appState.projectProfile}
               m1Result={m1Res}
-              onChange={setM2} 
+              onChange={setM2}
             />
           )}
 
           {activeTab === "m3" && (
-            <Module3Panel 
-              state={appState.module3} 
+            <Module3Panel
+              state={appState.module3}
               profile={appState.projectProfile}
-              onChange={setM3} 
+              onChange={setM3}
               m1Result={m1Res}
             />
           )}
 
           {activeTab === "m4" && (
-            <Module4Panel 
-              state={appState.module4} 
+            <Module4Panel
+              state={appState.module4}
               profile={appState.projectProfile}
               m1Result={m1Res}
               m2Result={m2Res}
-              onChange={setM4} 
+              onChange={setM4}
             />
           )}
 
           {activeTab === "m5" && (
-            <Module5Panel 
+            <Module5Panel
               state={appState.module5}
               profile={appState.projectProfile}
               onChange={setM5}
@@ -566,7 +567,6 @@ function MainApp() {
               m2={m2Res}
               m3={m3Res}
               m4={m4Res}
-              transformerKva={appState.module1.transformerKva}
             />
           )}
 
@@ -605,3 +605,4 @@ export default function App() {
     </ErrorBoundary>
   );
 }
+// NGOCHIEUPC SOLAR - bản cập nhật triển khai Vercel cisolar

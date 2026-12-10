@@ -8,6 +8,7 @@ interface CleanFormattedNumberInputProps {
   min?: number;
   max?: number;
   allowDecimals?: boolean;
+  disabled?: boolean;
 }
 
 export const CleanFormattedNumberInput: React.FC<CleanFormattedNumberInputProps> = ({
@@ -18,6 +19,7 @@ export const CleanFormattedNumberInput: React.FC<CleanFormattedNumberInputProps>
   min,
   max,
   allowDecimals = false,
+  disabled = false,
 }) => {
   const [typedValue, setTypedValue] = useState<string>("");
   const isFocusedRef = useRef<boolean>(false);
@@ -31,7 +33,7 @@ export const CleanFormattedNumberInput: React.FC<CleanFormattedNumberInputProps>
 
   const parseNumber = (str: string): number => {
     if (!str || str === "-" || str === ",") return 0;
-    let cleaned = str.replace(/\./g, "").replace(/,/g, ".");
+    const cleaned = str.replace(/\./g, "").replace(/,/g, ".");
     const parsed = parseFloat(cleaned);
     return isNaN(parsed) ? 0 : parsed;
   };
@@ -43,6 +45,7 @@ export const CleanFormattedNumberInput: React.FC<CleanFormattedNumberInputProps>
   }, [value, allowDecimals]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (disabled) return;
     const raw = e.target.value;
     setTypedValue(raw);
 
@@ -75,6 +78,7 @@ export const CleanFormattedNumberInput: React.FC<CleanFormattedNumberInputProps>
   };
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    if (disabled) return;
     isFocusedRef.current = true;
     if (value === 0) {
       setTypedValue("");
@@ -85,6 +89,7 @@ export const CleanFormattedNumberInput: React.FC<CleanFormattedNumberInputProps>
 
   const handleBlur = () => {
     isFocusedRef.current = false;
+    if (disabled) return;
     if (typedValue === "" || typedValue === "-") {
       setTypedValue("0");
       onChange(0);
@@ -106,6 +111,7 @@ export const CleanFormattedNumberInput: React.FC<CleanFormattedNumberInputProps>
       onFocus={handleFocus}
       onBlur={handleBlur}
       placeholder={placeholder}
+      disabled={disabled}
     />
   );
 };

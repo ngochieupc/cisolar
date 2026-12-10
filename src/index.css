@@ -8,13 +8,13 @@
   --bg-card-sub: #f8fafc;
   --border-color: #cbd5e1;
   --text-primary: #0f172a;
-  --text-secondary: #475569;
+  --text-secondary: #334155;
   --bg-input: #ffffff;
   --border-input: #94a3b8;
   --bg-sidebar-active: #e2e8f0;
   --text-sidebar-active: #0369a1;
   --bg-sidebar: #f8fafc;
-  --bg-header: rgba(255, 255, 255, 0.95);
+  --bg-header: rgba(255, 255, 255, 0.96);
   --border-header: #cbd5e1;
 }
 
@@ -26,9 +26,9 @@ html.dark, [data-theme="dark"] {
   --bg-card-sub: #0f1b2d;
   --border-color: #23354e;
   --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
+  --text-secondary: #cbd5e1;
   --bg-input: #111a2e;
-  --border-input: #2d3e5e;
+  --border-input: #3b5178;
   --bg-sidebar-active: #1a2f4c;
   --text-sidebar-active: #38bdf8;
   --bg-sidebar: #0e1726;
@@ -93,7 +93,7 @@ body {
   position: relative;
   overflow: hidden;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
 .kpi-card::before {
@@ -125,10 +125,10 @@ body {
 }
 
 .kpi-card.amber::before {
-  background: linear-gradient(90deg, #ea580c, transparent);
+  background: linear-gradient(90deg, #d97706, transparent);
 }
 .kpi-card.amber {
-  border-left: 4px solid #ea580c;
+  border-left: 4px solid #d97706;
 }
 
 .kpi-card.purple::before {
@@ -141,15 +141,26 @@ body {
 .kpi-label {
   font-size: 13px;
   color: var(--text-secondary);
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
   text-transform: uppercase;
   font-family: inherit;
   font-weight: 700;
 }
 
+/* High-contrast KPI values for Light and Dark modes */
+.kpi-value.cyan { color: #0369a1; }
+.kpi-value.green { color: #15803d; }
+.kpi-value.amber { color: #b45309; }
+.kpi-value.purple { color: #6d28d9; }
+
+html.dark .kpi-value.cyan, [data-theme="dark"] .kpi-value.cyan { color: #38bdf8; }
+html.dark .kpi-value.green, [data-theme="dark"] .kpi-value.green { color: #34d399; }
+html.dark .kpi-value.amber, [data-theme="dark"] .kpi-value.amber { color: #fbbf24; }
+html.dark .kpi-value.purple, [data-theme="dark"] .kpi-value.purple { color: #c084fc; }
+
 .kpi-sub {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--text-secondary) !important;
   font-family: inherit;
 }
 
@@ -162,7 +173,7 @@ body {
   color: var(--text-primary);
   font-family: inherit;
   font-size: 15px;
-  font-weight: bold;
+  font-weight: 700;
   padding: 10px 14px;
   outline: none;
   transition: all 0.2s ease;
@@ -183,11 +194,16 @@ select.inp {
   padding-right: 36px;
 }
 
+select.inp option, select option {
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+}
+
 /* Custom table styling */
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 15px;
+  font-size: 14px;
   background: var(--bg-card);
   border-radius: 8px;
   border: 1px solid var(--border-color);
@@ -195,11 +211,11 @@ select.inp {
 
 .data-table th {
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   letter-spacing: 0.5px;
   color: var(--text-primary);
   text-transform: uppercase;
-  padding: 12px 16px;
+  padding: 10px 14px;
   text-align: left;
   border-bottom: 2px solid var(--border-color);
   background: var(--bg-card-sub);
@@ -207,7 +223,7 @@ select.inp {
 }
 
 .data-table td {
-  padding: 12px 16px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--border-color);
   font-family: inherit;
   color: var(--text-primary);
@@ -282,7 +298,7 @@ select.inp {
 }
 
 .btn-outline {
-  background: transparent;
+  background: var(--bg-input);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
 }
@@ -290,7 +306,7 @@ select.inp {
 .btn-outline:hover {
   border-color: #0284c7;
   color: #0284c7;
-  background: rgba(2, 132, 199, 0.05);
+  background: rgba(2, 132, 199, 0.08);
 }
 
 /* Custom Scrollbars */
@@ -346,93 +362,48 @@ select.inp {
   transition: all 0.3s ease;
 }
 
-/* Ensure section titles and general hardcoded slate elements use theme variables */
+/* Ensure section titles use theme variables */
 .section-title {
-  color: var(--text-primary) !important;
+  color: var(--text-primary);
 }
 
 .section-subtitle {
-  color: var(--text-secondary) !important;
+  color: var(--text-secondary);
 }
 
-/* Force dark/light responsiveness for Tailwind text utility classes that reduce contrast */
-html:not(.dark) .text-slate-100, [data-theme="light"] .text-slate-100 {
-  color: var(--text-primary) !important;
+/* Status badges */
+.status-badge.status-ok {
+  background-color: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+  border: 1px solid rgba(22, 163, 74, 0.35);
+  font-weight: 700;
+}
+html.dark .status-badge.status-ok {
+  background-color: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+}
+.status-badge.status-err {
+  background-color: rgba(225, 29, 72, 0.14);
+  color: #be123c;
+  border: 1px solid rgba(225, 29, 72, 0.35);
+  font-weight: 700;
+}
+html.dark .status-badge.status-err {
+  background-color: rgba(244, 63, 94, 0.18);
+  color: #fda4af;
 }
 
-html:not(.dark) .text-slate-200, [data-theme="light"] .text-slate-200 {
-  color: var(--text-secondary) !important;
-}
-
-html:not(.dark) .text-slate-300, [data-theme="light"] .text-slate-300 {
-  color: var(--text-primary) !important;
-}
-
-html:not(.dark) .text-slate-400, [data-theme="light"] .text-slate-400 {
-  color: var(--text-secondary) !important;
-}
-
-/* Hardcoded list or layout styling inside table bodies / panel headers under Dark theme */
-html.dark .text-slate-100, [data-theme="dark"] .text-slate-100 {
-  color: #f8fafc !important;
-}
-
-html.dark .text-slate-200, [data-theme="dark"] .text-slate-200 {
-  color: #cbd5e1 !important;
-}
-
-html.dark .text-slate-300, [data-theme="dark"] .text-slate-300 {
-  color: #e2e8f0 !important;
-}
-
-html.dark .text-slate-400, [data-theme="dark"] .text-slate-400 {
-  color: #94a3b8 !important;
-}
-
-/* Fix alerts and inputs for high-contrast dark theme readability */
-html.dark .bg-emerald-50, [data-theme="dark"] .bg-emerald-50 {
-  background-color: rgba(16, 185, 129, 0.15) !important;
-  color: #34d399 !important;
-}
-html.dark .border-emerald-200, [data-theme="dark"] .border-emerald-200 {
-  border-color: rgba(16, 185, 129, 0.3) !important;
-}
-
-html.dark .bg-amber-50, [data-theme="dark"] .bg-amber-50 {
-  background-color: rgba(245, 158, 11, 0.15) !important;
-  color: #fbbf24 !important;
-}
-html.dark .border-amber-200, [data-theme="dark"] .border-amber-200 {
-  border-color: rgba(245, 158, 11, 0.3) !important;
-}
-
-html.dark .bg-rose-50, [data-theme="dark"] .bg-rose-50 {
-  background-color: rgba(239, 68, 68, 0.15) !important;
-  color: #fca5a5 !important;
-}
-html.dark .border-rose-200, [data-theme="dark"] .border-rose-200 {
-  border-color: rgba(239, 68, 68, 0.3) !important;
-}
-
-html.dark .bg-sky-50, [data-theme="dark"] .bg-sky-50 {
-  background-color: rgba(14, 165, 233, 0.15) !important;
-  color: #38bdf8 !important;
-}
-html.dark .border-sky-200, [data-theme="dark"] .border-sky-200 {
-  border-color: rgba(14, 165, 233, 0.3) !important;
-}
-
-/* Helper styles for input inputs layout text size increment */
+/* Helper styles for input labels */
 label.input-label {
-  font-size: 14px !important;
-  font-weight: 700 !important;
-  color: var(--text-primary) !important;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 .card-title {
-  font-size: 14px !important;
-  font-weight: 700 !important;
-  color: var(--text-primary) !important;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 /* Print Overrides */
@@ -460,26 +431,3 @@ h1 { white-space: nowrap !important; overflow: hidden !important; text-overflow:
 @media (max-width: 1100px) { .text-2xl, .text-3xl { font-size: 18px !important; } }
 h2, h3 { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
 @media (max-width: 900px) { header div { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; } header h1, header .text-xl, header .text-2xl { font-size: 13px !important; } header p { display: none !important; } }
-
-/* ===== Tương phản chữ/nền: sửa chữ lẫn nền xám ở cả hai theme ===== */
-html:not(.dark) .text-slate-500, html:not(.dark) .text-slate-600 { color: #334155 !important; }
-html:not(.dark) .text-emerald-300, html:not(.dark) .text-emerald-400 { color: #047857 !important; }
-html:not(.dark) .text-sky-300, html:not(.dark) .text-sky-400 { color: #0369a1 !important; }
-html:not(.dark) .text-amber-300, html:not(.dark) .text-amber-400 { color: #b45309 !important; }
-html:not(.dark) .text-rose-300, html:not(.dark) .text-rose-400 { color: #be123c !important; }
-html:not(.dark) .text-purple-300, html:not(.dark) .text-purple-400 { color: #6d28d9 !important; }
-html:not(.dark) .bg-slate-800, html:not(.dark) .bg-slate-900, html:not(.dark) .bg-slate-950 { background-color: #e2e8f0 !important; }
-html:not(.dark) .bg-slate-800\/50 { background-color: #e2e8f0 !important; }
-html:not(.dark) .border-slate-800 { border-color: #cbd5e1 !important; }
-html:not(.dark) .alert-amber { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
-html:not(.dark) .alert-green { background: #d1fae5; color: #065f46; border: 1px solid #10b981; }
-html.dark .text-slate-500 { color: #a8bdd4 !important; }
-html.dark .text-slate-600 { color: #94a3b8 !important; }
-html.dark .alert-amber { background: rgba(245,158,11,.16); color: #fcd34d; border: 1px solid rgba(245,158,11,.55); }
-html.dark .alert-green { background: rgba(16,185,129,.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,.55); }
-html.dark .bg-slate-100, html.dark .bg-slate-200 { background-color: #1e3248 !important; }
-html.dark .text-slate-700, html.dark .text-slate-800, html.dark .text-slate-900 { color: #e2e8f0 !important; }
-.kpi-value.cyan { color: #0369a1; } .kpi-value.green { color: #15803d; }
-.kpi-value.amber { color: #b45309; } .kpi-value.purple { color: #6d28d9; }
-html.dark .kpi-value.cyan { color: #38bdf8; } html.dark .kpi-value.green { color: #4ade80; }
-html.dark .kpi-value.amber { color: #fbbf24; } html.dark .kpi-value.purple { color: #c084fc; }

@@ -70,9 +70,9 @@ export interface Module2State {
   ctRatioPrimary: number; // Primary current
   ctRatioSecondary: number; // Secondary current
   selectedStepSize: number; // e.g., 20, 25, 30, 40, 50 kVAr
+  existingCapKvar: number; // Công suất tủ tụ bù hiện hữu (kVAr)
+  existingCapSteps: number; // Số cấp tủ tụ bù hiện hữu
   useSystemLink: boolean;
-  existingCapKvar?: number; // dung lượng định mức tủ tụ hiện hữu của nhà máy (kVAr)
-  existingSteps?: number; // số cấp tụ hiện hữu
 }
 
 export interface Module3State {
@@ -81,6 +81,7 @@ export interface Module3State {
   performanceRatio: number; // PR (e.g. 0.80)
   daytimeAvgLoadKw: number; // kW average load in daylight
   daytimeMinLoadKw: number; // kW peak minimum daytime load
+  operatingDaysPerYear: number; // Số ngày làm việc/năm (mặc định 300)
   actualLoadCurrent: number; // Current (A)
   pf: number; // Cosphi during daytime
   operatingHours: number; // hours of factory ops
@@ -94,7 +95,6 @@ export interface Module3State {
   selectedPanelId?: string; // Longi, JA, Jinko, Risen, Aiko, Trina selection
   dcAcRatio: number; // e.g. 1.15
   useSystemLink: boolean;
-  operatingDaysPerYear?: number; // ngày nhà máy vận hành/năm; ngày nghỉ tải = tải tối thiểu
 }
 
 export interface SolarPanelData {
@@ -249,6 +249,8 @@ export const INITIAL_STATE: FullAppState = {
     ctRatioPrimary: 600,
     ctRatioSecondary: 5,
     selectedStepSize: 25,
+    existingCapKvar: 200,
+    existingCapSteps: 8,
     useSystemLink: true
   },
   module3: {
@@ -257,6 +259,7 @@ export const INITIAL_STATE: FullAppState = {
     performanceRatio: 0.80,
     daytimeAvgLoadKw: 350,
     daytimeMinLoadKw: 150,
+    operatingDaysPerYear: 300,
     actualLoadCurrent: 550,
     pf: 0.85,
     operatingHours: 10,

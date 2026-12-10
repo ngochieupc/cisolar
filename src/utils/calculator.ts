@@ -123,7 +123,7 @@ export function calculateModule1(inputs?: Module1State, profile?: ProjectProfile
 }
 
 // ==========================================
-// MODULE 2 — TỤ BÙ COSPHI & C/K RELAY
+// MODULE 2 — TỤ BÙ COSPHI & C/K RELAY & ĐỀ XUẤT TỦ TỤ BÙ
 // ==========================================
 export interface Module2Results {
   requiredKvar: number;
@@ -137,67 +137,169 @@ export interface Module2Results {
   stepsText: string;
   hasOvercompensationRisk: boolean;
   needsDetunedReactor: boolean;
-  // Đề xuất tủ tụ theo trạm biến áp
-  transformerKva: number;
+  // Proposed cabinet & transformer analysis
+  effectiveLoadKw: number;
+  effectiveCurrentPf: number;
+  effectiveTargetPf: number;
+  effectiveVoltage: number;
+  capVoltageRating: number;
   loadKva: number;
-  transformerLoadingPercent: number;
-  recommendedCabinetKvar: number; // định mức tủ đề xuất (gồm dự phòng, làm tròn cấp)
-  recommendedStepSizeKvar: number;
-  recommendedSteps: number;
-  cabinetRatioPercent: number; // Q tủ / S_mba
-  voltageRisePercent: number; // tăng áp khi đóng toàn bộ tủ
-  resonanceOrder: number; // bậc cộng hưởng song song ước tính
-  capacitorCurrentA: number; // dòng định mức toàn tủ tại U vận hành
-  recommendedMccbA: number; // MCCB tủ tụ (≥1,35 × I_tụ)
-  recommendedCtPrimary: number;
+  transformerLoadPercent: number;
+  proposedRequiredWithReserveKvar: number;
+  proposedStepSizeKvar: number;
+  proposedStepCount: number;
+  proposedTotalKvar: number;
+  proposedCapToMbaPercent: number;
+  proposedCapCurrentA: number;
+  recommendedMccbIn: number;
+  shortCircuitMva: number;
+  voltageRisePercent: number;
+  harmonicResonanceOrder: number;
+  recommendedApfcCtPrimary: number;
+  // Existing bank evaluation
   existingCapKvar: number;
-  existingEffectiveKvar: number; // Q hiện hữu quy về U vận hành
-  existingPf: number; // cosφ nếu đóng toàn bộ tủ hiện hữu
-  additionalKvar: number; // cần bổ sung thêm (định mức), 0 nếu đủ
-  existingVerdict: "chưa nhập" | "thiếu" | "đủ" | "dư";
+  existingCapSteps: number;
+  existingEffectiveKvar: number;
+  existingResultingPf: number;
+  existingStatus: "thiếu" | "đủ" | "dư";
+  existingShortageVsTargetKvar: number;
+  existingShortageVsProposedKvar: number;
 }
 
 export function calculateModule2(inputs?: Module2State, m1Result?: Module1Results, profile?: ProjectProfileState): Module2Results {
-  const safeInputs = inputs || INITIAL_STATE.module2;
-  const safeProfile = profile || INITIAL_STATE.projectProfile;
+  const safeInputs = { ...INITIAL_STATE.module2, ...(inputs || {}) };
+  const safeProfile = { ...INITIAL_STATE.projectProfile, ...(profile || {}) };
 
   const loadKw = safeInputs.useSystemLink && m1Result ? m1Result.activePowerKw : (safeInputs.loadKw ?? 250);
-  const currentPf = safeInputs.useSystemLink && m1Result ? m1Result.powerFactor : (safeInputs.currentPf ?? 0.78);
-  const targetPf = safeInputs.useSystemLink ? safeProfile.targetCosphi : (safeInputs.targetPf ?? 0.95);
+  const currentPf = Math.max(0.1, Math.min(0.9999, safeInputs.useSystemLink && m1Result ? m1Result.powerFactor : (safeInputs.currentPf ?? 0.78)));
+  const targetPf = Math.max(0.5, Math.min(0.9999, safeInputs.useSystemLink ? safeProfile.targetCosphi : (safeInputs.targetPf ?? 0.95)));
   const voltage = safeInputs.useSystemLink ? safeProfile.voltage : (safeInputs.voltage ?? 380);
+  const transformerKva = Math.max(10, safeProfile.transformerKva || 1000);
+  const ukPercent = Math.max(1, safeProfile.transformerUkPercent || 4.0);
 
   // Default capacitor voltage rating: 220V for Japanese 200V system if not explicitly set
   const defaultCapRating = voltage === 200 || voltage === 210 ? 220 : 400;
   const capVoltageRating = safeInputs.capacitorVoltageRating || defaultCapRating;
 
-  const selectedStepSize = safeInputs.selectedStepSize ?? 25;
+  const selectedStepSize = Math.max(5, safeInputs.selectedStepSize ?? 25);
   const ctPrimary = safeInputs.ctRatioPrimary ?? 600;
   const ctSecondary = safeInputs.ctRatioSecondary ?? 5;
-
-  const tanphi1 = cosToTan(currentPf);
-  const tanphi2 = cosToTan(targetPf);
-
-  const rawRequiredKvar = Math.max(0, loadKw * (tanphi1 - tanphi2));
-
-  // Voltage correction factor for capacitor: Q_actual = Q_rated * (U / U_rated)^2
   const voltageCorrectionFactor = Math.pow(voltage / capVoltageRating, 2);
+
+  const loadKva = currentPf > 0 ? loadKw / currentPf : loadKw;
+  const transformerLoadPercent = (loadKva / transformerKva) * 100;
+  const shortCircuitMva = (transformerKva / (ukPercent / 100)) / 1000; // MVA
+  const loadCurrentA = (loadKva * 1000) / (Math.sqrt(3) * voltage);
+  const mbaRatedCurrentA = (transformerKva * 1000) / (Math.sqrt(3) * voltage);
+  const stdCtPrimaries = [100, 150, 200, 250, 300, 400, 500, 600, 750, 800, 1000, 1200, 1250, 1500, 1600, 2000, 2500, 3000, 4000, 5000];
+  const recommendedApfcCtPrimary = stdCtPrimaries.find(c => c >= Math.max(loadCurrentA * 1.15, mbaRatedCurrentA)) || 4000;
+
+  // Evaluate existing capacitor bank
+  const existingCapKvar = Math.max(0, safeInputs.existingCapKvar ?? 0);
+  const existingCapSteps = Math.max(0, safeInputs.existingCapSteps ?? 0);
+  const existingEffectiveKvar = existingCapKvar * voltageCorrectionFactor;
+  const tanphi1 = cosToTan(currentPf);
+  const tanAfterExisting = Math.max(0, tanphi1 - existingEffectiveKvar / Math.max(1, loadKw));
+  const existingResultingPf = 1 / Math.sqrt(1 + tanAfterExisting * tanAfterExisting);
+
+  const tanphi2 = cosToTan(targetPf);
+  const rawRequiredKvar = currentPf < targetPf ? loadKw * (tanphi1 - tanphi2) : 0;
   const requiredKvar = rawRequiredKvar / voltageCorrectionFactor;
 
-  let recommendedStepCount = 0;
+  // Proposed cabinet with +15% reserve, rounded to standard steps (max 12 steps)
+  const proposedRequiredWithReserveKvar = requiredKvar * 1.15;
+  const stdStepSizes = [5, 10, 12.5, 15, 20, 25, 30, 40, 50, 60, 75, 100];
+  let proposedStepSizeKvar = selectedStepSize;
+  let proposedStepCount = proposedRequiredWithReserveKvar > 0
+    ? Math.max(1, Math.round(proposedRequiredWithReserveKvar / proposedStepSizeKvar))
+    : 0;
+
+  if (proposedStepCount > 12) {
+    const biggerStep = stdStepSizes.find(s => s >= selectedStepSize && Math.ceil(proposedRequiredWithReserveKvar / s) <= 12);
+    if (biggerStep) {
+      proposedStepSizeKvar = biggerStep;
+    }
+    proposedStepCount = Math.min(12, Math.max(1, Math.ceil(proposedRequiredWithReserveKvar / proposedStepSizeKvar)));
+  }
+  const proposedTotalKvar = proposedStepCount * proposedStepSizeKvar;
+  const proposedCapToMbaPercent = (proposedTotalKvar / transformerKva) * 100;
+  const proposedCapCurrentA = proposedTotalKvar > 0 ? (proposedTotalKvar * 1000) / (Math.sqrt(3) * capVoltageRating) : 0;
+
+  const stdMccbRatings = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000];
+  const recommendedMccbIn = proposedCapCurrentA > 0
+    ? (stdMccbRatings.find(inVal => inVal >= proposedCapCurrentA * 1.35) || 2000)
+    : 16;
+
+  const voltageRisePercent = shortCircuitMva > 0 ? (proposedTotalKvar / (shortCircuitMva * 1000)) * 100 : 0;
+  const harmonicResonanceOrder = proposedTotalKvar > 0 ? Math.sqrt((shortCircuitMva * 1000) / proposedTotalKvar) : 0;
+
+  // Existing bank status & shortage/surplus
+  let existingStatus: "thiếu" | "đủ" | "dư" = "đủ";
+  if (existingCapKvar <= 0 && requiredKvar > 0) {
+    existingStatus = "thiếu";
+  } else if (existingResultingPf + 0.001 < targetPf || existingCapKvar < requiredKvar * 0.98) {
+    existingStatus = "thiếu";
+  } else if (existingCapKvar > proposedTotalKvar * 1.15 && existingResultingPf > 0.985) {
+    existingStatus = "dư";
+  }
+  const existingShortageVsTargetKvar = requiredKvar - existingCapKvar;
+  const existingShortageVsProposedKvar = proposedTotalKvar - existingCapKvar;
+
+  if (currentPf >= targetPf) {
+    return {
+      requiredKvar: 0,
+      theoreticalKvar: 0,
+      recommendedStepCount: 0,
+      actualCompKvar: 0,
+      ckRatio: 0,
+      underCompensatedPf: currentPf,
+      compensatedPf: currentPf,
+      status: "đủ",
+      stepsText: "Không cần bù thêm (PF hiện tại đạt mục tiêu)",
+      hasOvercompensationRisk: false,
+      needsDetunedReactor: safeInputs.thdPercent > 8.0,
+      effectiveLoadKw: loadKw,
+      effectiveCurrentPf: currentPf,
+      effectiveTargetPf: targetPf,
+      effectiveVoltage: voltage,
+      capVoltageRating,
+      loadKva,
+      transformerLoadPercent,
+      proposedRequiredWithReserveKvar: 0,
+      proposedStepSizeKvar,
+      proposedStepCount: 0,
+      proposedTotalKvar: 0,
+      proposedCapToMbaPercent: 0,
+      proposedCapCurrentA: 0,
+      recommendedMccbIn: 16,
+      shortCircuitMva,
+      voltageRisePercent: 0,
+      harmonicResonanceOrder: 0,
+      recommendedApfcCtPrimary,
+      existingCapKvar,
+      existingCapSteps,
+      existingEffectiveKvar,
+      existingResultingPf: currentPf,
+      existingStatus: existingCapKvar > 25 ? "dư" : "đủ",
+      existingShortageVsTargetKvar: -existingCapKvar,
+      existingShortageVsProposedKvar: -existingCapKvar
+    };
+  }
+
+  let recommendedStepCount = 1;
   if (requiredKvar > 0 && selectedStepSize > 0) {
     recommendedStepCount = Math.ceil(requiredKvar / selectedStepSize);
   }
-  
   const actualCompKvar = recommendedStepCount * selectedStepSize;
-  
+
   const ctRatio = ctSecondary > 0 ? ctPrimary / ctSecondary : 1;
   const ic1 = (selectedStepSize * 1000) / (Math.sqrt(3) * voltage);
   const ckRatio = ic1 / ctRatio;
-  
+
   const tanComp = tanphi1 - ((actualCompKvar * voltageCorrectionFactor) / (loadKw || 1));
   const activeTanComp = Math.max(0, tanComp);
   const compensatedPf = 1 / Math.sqrt(1 + activeTanComp * activeTanComp);
-  
+
   let status: "thiếu" | "đủ" | "dư" = "đủ";
   if (compensatedPf < targetPf) {
     status = "thiếu";
@@ -207,65 +309,7 @@ export function calculateModule2(inputs?: Module2State, m1Result?: Module1Result
 
   const stepsText = `${recommendedStepCount} cấp × ${selectedStepSize} kVAr (${capVoltageRating}V)`;
   const hasOvercompensationRisk = targetPf > 0.97 || (safeInputs.minLoadKw > 0 && actualCompKvar > safeInputs.minLoadKw * 1.2);
-  const needsDetunedReactor = safeInputs.thdPercent > 8.0 || safeInputs.hasDetunedReactor;
-
-  // ===== Đề xuất tủ tụ theo công suất trạm biến áp S_mba =====
-  const transformerKva = safeProfile.transformerKva || 1000;
-  const ukPercent = safeProfile.transformerUkPercent || 4;
-  const loadKva = currentPf > 0 ? loadKw / currentPf : loadKw;
-  const transformerLoadingPercent = (loadKva / transformerKva) * 100;
-  // Tủ đề xuất = Q định mức cần × 1,15 dự phòng (lão hóa tụ, tăng tải),
-  // làm tròn theo cấp chuẩn, tối đa 12 cấp APFC, ưu tiên cấp không quá lớn
-  // so với tải tối thiểu để tránh quá bù.
-  const stepCandidates = [10, 12.5, 15, 20, 25, 30, 40, 50, 60, 75, 100];
-  const targetCabinetKvar = requiredKvar * 1.15;
-  let recommendedStepSizeKvar = selectedStepSize;
-  let recommendedSteps = 0;
-  let recommendedCabinetKvar = 0;
-  if (targetCabinetKvar > 0) {
-    let bestScore = Infinity;
-    for (const step of stepCandidates) {
-      const steps = Math.ceil(targetCabinetKvar / step);
-      if (steps > 12) continue;
-      const total = steps * step;
-      const excess = (total - targetCabinetKvar) / targetCabinetKvar;
-      const stepPenalty = safeInputs.minLoadKw > 0 && step > safeInputs.minLoadKw * 0.5 ? 0.5 : 0;
-      const score = excess + stepPenalty + (steps < 4 ? 0.2 : 0);
-      if (score < bestScore) {
-        bestScore = score;
-        recommendedStepSizeKvar = step;
-        recommendedSteps = steps;
-        recommendedCabinetKvar = total;
-      }
-    }
-    if (recommendedCabinetKvar === 0) {
-      recommendedStepSizeKvar = 100;
-      recommendedSteps = Math.ceil(targetCabinetKvar / 100);
-      recommendedCabinetKvar = recommendedSteps * 100;
-    }
-  }
-  const cabinetRatioPercent = (recommendedCabinetKvar / transformerKva) * 100;
-  const shortCircuitKva = transformerKva / (ukPercent / 100);
-  const effectiveCabinetKvar = recommendedCabinetKvar * voltageCorrectionFactor;
-  const voltageRisePercent = shortCircuitKva > 0 ? (effectiveCabinetKvar / shortCircuitKva) * 100 : 0;
-  const resonanceOrder = effectiveCabinetKvar > 0 ? Math.sqrt(shortCircuitKva / effectiveCabinetKvar) : 0;
-  const capacitorCurrentA = (effectiveCabinetKvar * 1000) / (Math.sqrt(3) * voltage);
-  const mccbSizes = [32,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600];
-  const recommendedMccbA = mccbSizes.find(a => a >= capacitorCurrentA * 1.35) ?? 1600;
-  const loadCurrentA = (loadKva * 1000) / (Math.sqrt(3) * voltage);
-  const ctSizes = [100,150,200,250,300,400,500,600,800,1000,1200,1500,1600,2000,2500,3000,4000];
-  const recommendedCtPrimary = ctSizes.find(a => a >= loadCurrentA * 1.2) ?? 4000;
-
-  // ===== Đánh giá tủ tụ hiện hữu của nhà máy =====
-  const existingCapKvar = Math.max(0, safeInputs.existingCapKvar ?? 0);
-  const existingEffectiveKvar = existingCapKvar * voltageCorrectionFactor;
-  const existingTan = tanphi1 - existingEffectiveKvar / (loadKw || 1);
-  const existingPf = 1 / Math.sqrt(1 + existingTan * existingTan);
-  const additionalKvar = Math.max(0, recommendedCabinetKvar - existingCapKvar);
-  const existingVerdict: Module2Results["existingVerdict"] = existingCapKvar <= 0
-    ? "chưa nhập"
-    : existingEffectiveKvar < rawRequiredKvar * 0.95 ? "thiếu"
-    : existingCapKvar > recommendedCabinetKvar * 1.3 ? "dư" : "đủ";
+  const needsDetunedReactor = safeInputs.thdPercent > 8.0 || safeInputs.hasDetunedReactor || (harmonicResonanceOrder >= 4.5 && harmonicResonanceOrder <= 7.5);
 
   return {
     requiredKvar,
@@ -279,68 +323,61 @@ export function calculateModule2(inputs?: Module2State, m1Result?: Module1Result
     stepsText,
     hasOvercompensationRisk,
     needsDetunedReactor,
-    transformerKva,
+    effectiveLoadKw: loadKw,
+    effectiveCurrentPf: currentPf,
+    effectiveTargetPf: targetPf,
+    effectiveVoltage: voltage,
+    capVoltageRating,
     loadKva,
-    transformerLoadingPercent,
-    recommendedCabinetKvar,
-    recommendedStepSizeKvar,
-    recommendedSteps,
-    cabinetRatioPercent,
+    transformerLoadPercent,
+    proposedRequiredWithReserveKvar,
+    proposedStepSizeKvar,
+    proposedStepCount,
+    proposedTotalKvar,
+    proposedCapToMbaPercent,
+    proposedCapCurrentA,
+    recommendedMccbIn,
+    shortCircuitMva,
     voltageRisePercent,
-    resonanceOrder,
-    capacitorCurrentA,
-    recommendedMccbA,
-    recommendedCtPrimary,
+    harmonicResonanceOrder,
+    recommendedApfcCtPrimary,
     existingCapKvar,
+    existingCapSteps,
     existingEffectiveKvar,
-    existingPf,
-    additionalKvar,
-    existingVerdict
+    existingResultingPf,
+    existingStatus,
+    existingShortageVsTargetKvar,
+    existingShortageVsProposedKvar
   };
 }
 
 // ==========================================
-// MODULE 3 — SOLAR ROOFTOP BÁM TẢI & KINH TẾ
+// MODULE 3 — SOLAR ROOFTOP MÔ PHỎNG GIỜ & TỐI ƯU NPV
 // ==========================================
-export interface SolarOption {
-  key: "min_load" | "economic" | "roof_max";
+export interface SolarScenarioOption {
+  key: "min_load" | "optimal_npv" | "max_limit";
   label: string;
-  dcKwp: number;
   panelCount: number;
+  dcKwp: number;
   inverterKw: number;
-  generationYearlyKwh: number;
-  selfConsumedKwh: number;
-  surplusKwh: number;
-  curtailedKwh: number;
-  selfConsumptionRatio: number;
-  coverageRatio: number;
-  annualBenefitVnd: number;
-  capitalCostVnd: number;
+  yearlyMwh: number;
+  selfConsumptionPercent: number;
+  curtailedOrSurplusMwh: number;
   paybackYears: number;
   npvVnd: number;
 }
 
 export interface Module3Results {
   recSolarPowerKwp: number;
+  panelCount: number;
   inverterPowerKw: number;
   dcKwp: number;
   dcToAcRatio: number;
-  panelCount: number;
   generationDailyKwh: number;
   generationYearlyKwh: number;
-  selfConsumedKwh: number;
-  surplusKwh: number;
-  curtailedKwh: number;
-  selfConsumptionRatio: number;
-  coverageRatio: number;
-  specificYield: number;
-  roofLimitKwp: number;
-  transformerLimitKwp: number;
-  loadAvgKw: number;
-  loadMinKw: number;
-  loadMinClamped: boolean;
-  operatingDays: number;
-  options: SolarOption[];
+  selfConsumptionPercent: number;
+  annualSelfConsumedKwh: number;
+  annualClippedOrSurplusKwh: number;
   annualElectricitySavedVnd: number;
   annualSurplusRevenueVnd: number;
   capitalCostVnd: number;
@@ -348,238 +385,339 @@ export interface Module3Results {
   discountedPaybackYears: number;
   npvVnd: number;
   irrPercent: number;
+  areaLimitKwp: number;
+  mbaLimitDcKwp: number;
+  maxAllowedDcKwp: number;
   isTransformerOverloaded: boolean;
   hasEvnFeedinRisk: boolean;
   lowPfRiskAfterSolar: boolean;
+  hasMinExceedsAvgWarning: boolean;
   selectedPanel: any;
+  scenarios: SolarScenarioOption[];
 }
 
-const INVERTER_SIZES_KW = [5,8,10,12,15,20,25,30,36,40,50,60,75,80,100,110,125,150,175,200,225,250,300,330,350,400,500,600,750,800,1000,1250,1500];
-function standardInverterKw(dcKwp: number, dcAcRatio: number): number {
-  const need = dcKwp / Math.max(1, dcAcRatio);
-  return INVERTER_SIZES_KW.find(s => s >= need) ?? Math.ceil(need / 250) * 250;
+const STANDARD_INVERTER_KW = [
+  5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 110, 125, 150, 200, 250, 300,
+  350, 400, 500, 600, 750, 800, 1000, 1250, 1500, 1750, 2000, 2500, 3000, 4000, 5000
+];
+
+// Normalized daylight solar shape (06h..18h, sum = 1.000)
+const DAYLIGHT_SOLAR_WEIGHTS = [0.01, 0.03, 0.07, 0.11, 0.14, 0.16, 0.17, 0.15, 0.10, 0.04, 0.015, 0.005, 0.0];
+// Normalized daytime factory load shape around mean 1.0 (06h..18h)
+const DAYLIGHT_LOAD_SHAPE = [0.76, 0.86, 0.96, 1.04, 1.08, 1.10, 0.96, 1.06, 1.10, 1.08, 1.04, 0.98, 0.98];
+
+function pickStandardInverterKw(targetAcKw: number, maxAcCapKw: number): number {
+  const cappedTarget = Math.min(targetAcKw, maxAcCapKw);
+  let best = STANDARD_INVERTER_KW[0];
+  let bestDiff = Infinity;
+  for (const size of STANDARD_INVERTER_KW) {
+    if (size > maxAcCapKw && size > STANDARD_INVERTER_KW[0]) continue;
+    const diff = Math.abs(size - cappedTarget);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = size;
+    }
+  }
+  return Math.min(best, maxAcCapKw);
 }
 
-// Hồ sơ giờ điển hình (6h–18h). Tải: hệ số quanh tải trung bình ban ngày,
-// sàn = tải tối thiểu. Solar: hệ số công suất AC đỉnh ~0,82×kWp (nhiệt độ,
-// inverter), chuẩn hóa để năng lượng ngày = PSH × PR (kWh/kWp/ngày).
-const LOAD_SHAPE = [0.72,0.82,0.95,1.05,1.12,1.08,0.92,1.02,1.12,1.10,1.02,0.90,0.78];
-const SOLAR_SHAPE = [0.04,0.16,0.38,0.62,0.80,0.90,0.94,0.90,0.80,0.62,0.40,0.18,0.05];
+interface EvaluatedSolarCandidate {
+  panelCount: number;
+  dcKwp: number;
+  inverterKw: number;
+  generationDailyKwh: number;
+  generationYearlyKwh: number;
+  selfConsumptionRatio: number;
+  annualSelfConsumedKwh: number;
+  annualClippedOrSurplusKwh: number;
+  annualElectricitySavedVnd: number;
+  annualSurplusRevenueVnd: number;
+  capitalCostVnd: number;
+  paybackPeriodYears: number;
+  discountedPaybackYears: number;
+  npvVnd: number;
+  irrPercent: number;
+}
 
-export function calculateModule3(inputs?: Module3State, module1ActiveKw?: number, profile?: ProjectProfileState): Module3Results {
-  const safeInputs = inputs || INITIAL_STATE.module3;
-  const loadAvgKw = Math.max(1, (safeInputs.useSystemLink && module1ActiveKw) ? module1ActiveKw : (safeInputs.daytimeAvgLoadKw ?? 350));
-  const rawMinKw = Math.max(0, safeInputs.daytimeMinLoadKw ?? 150);
-  const loadMinClamped = rawMinKw > loadAvgKw;
-  const loadMinKw = Math.min(rawMinKw, loadAvgKw);
-  const roofAreaSqM = safeInputs.roofAreaSqM ?? 2500;
-  const usableRatio = Math.min(0.95, Math.max(0.1, safeInputs.usableRoofRatio ?? 0.75));
+function evaluateSolarSystem(
+  panelCount: number,
+  panelKw: number,
+  dcAcRatio: number,
+  maxAcCapKw: number,
+  psh: number,
+  pr: number,
+  workingDays: number,
+  daytimeAvgLoadKw: number,
+  daytimeMinLoadKw: number,
+  operationMode: "zero_export" | "self_consumption" | "unlimited",
+  electricityRateVnd: number,
+  surplusRateVnd: number,
+  installationCostPerKwpVnd: number
+): EvaluatedSolarCandidate {
+  const dcKwp = panelCount * panelKw;
+  const inverterKw = pickStandardInverterKw(dcKwp / dcAcRatio, maxAcCapKw);
+  const generationDailyKwh = dcKwp * psh;
+  const effectiveDailyAcKwh = generationDailyKwh * pr;
+  const generationYearlyKwh = effectiveDailyAcKwh * 365;
+
+  const restDays = Math.max(0, 365 - workingDays);
+  let workDaySelfKwh = 0;
+  let restDaySelfKwh = 0;
+
+  for (let h = 0; h < DAYLIGHT_SOLAR_WEIGHTS.length; h++) {
+    const rawHourSolarAc = Math.min(inverterKw, effectiveDailyAcKwh * DAYLIGHT_SOLAR_WEIGHTS[h]);
+    const workLoadH = daytimeAvgLoadKw * DAYLIGHT_LOAD_SHAPE[h];
+    const restLoadH = daytimeMinLoadKw;
+    workDaySelfKwh += Math.min(rawHourSolarAc, workLoadH);
+    restDaySelfKwh += Math.min(rawHourSolarAc, restLoadH);
+  }
+
+  const annualPotentialAcKwh =
+    DAYLIGHT_SOLAR_WEIGHTS.reduce((acc, w) => acc + Math.min(inverterKw, effectiveDailyAcKwh * w), 0) * 365;
+  const annualSelfConsumedRaw = workDaySelfKwh * workingDays + restDaySelfKwh * restDays;
+  const selfConsumptionRatio = annualPotentialAcKwh > 0
+    ? Math.min(1, Math.max(0, annualSelfConsumedRaw / annualPotentialAcKwh))
+    : 0;
+
+  const annualSelfConsumedKwh = generationYearlyKwh * selfConsumptionRatio;
+  const annualExcessKwh = Math.max(0, generationYearlyKwh - annualSelfConsumedKwh);
+
+  // Per NĐ 58/2025: self_consumption allows selling surplus up to 50% of annual output; zero_export = 0
+  const maxFeedinShare = operationMode === "unlimited" ? 1.0 : operationMode === "self_consumption" ? 0.50 : 0;
+  const annualSoldSurplusKwh = operationMode === "zero_export" ? 0 : Math.min(annualExcessKwh, generationYearlyKwh * maxFeedinShare);
+
+  const annualElectricitySavedVnd = annualSelfConsumedKwh * electricityRateVnd;
+  const annualSurplusRevenueVnd = annualSoldSurplusKwh * surplusRateVnd;
+  const totalAnnualBenefitVnd = annualElectricitySavedVnd + annualSurplusRevenueVnd;
+
+  const capitalCostVnd = dcKwp * installationCostPerKwpVnd;
+  const paybackPeriodYears = totalAnnualBenefitVnd > 0 ? capitalCostVnd / totalAnnualBenefitVnd : 99;
+
+  let npvVnd = -capitalCostVnd;
+  let cumulativeCash = -capitalCostVnd;
+  let discountedPaybackYears = paybackPeriodYears;
+  const discountRate = 0.08;
+  const tariffInflation = 0.02;
+  const degradation = 0.005;
+
+  for (let yr = 1; yr <= 20; yr++) {
+    const yrScale = Math.pow(1 - degradation, yr - 1);
+    const yrTariff = electricityRateVnd * Math.pow(1 + tariffInflation, yr - 1);
+    const yrSaved = annualSelfConsumedKwh * yrScale * yrTariff;
+    const yrSurplusRev = annualSoldSurplusKwh * yrScale * surplusRateVnd;
+    const yrOmCost = capitalCostVnd * 0.01;
+    const yrNet = yrSaved + yrSurplusRev - yrOmCost;
+    const discounted = yrNet / Math.pow(1 + discountRate, yr);
+    npvVnd += discounted;
+    cumulativeCash += yrNet;
+    if (cumulativeCash >= 0 && discountedPaybackYears === paybackPeriodYears) {
+      discountedPaybackYears = yr;
+    }
+  }
+
+  const irrPercent = capitalCostVnd > 0 ? (totalAnnualBenefitVnd / capitalCostVnd) * 100 * 0.85 : 0;
+
+  return {
+    panelCount,
+    dcKwp,
+    inverterKw,
+    generationDailyKwh,
+    generationYearlyKwh,
+    selfConsumptionRatio,
+    annualSelfConsumedKwh,
+    annualClippedOrSurplusKwh: annualExcessKwh,
+    annualElectricitySavedVnd,
+    annualSurplusRevenueVnd,
+    capitalCostVnd,
+    paybackPeriodYears,
+    discountedPaybackYears,
+    npvVnd,
+    irrPercent
+  };
+}
+
+export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, profile?: ProjectProfileState): Module3Results {
+  const safeInputs = { ...INITIAL_STATE.module3, ...(inputs || {}) };
+  const safeProfile = { ...INITIAL_STATE.projectProfile, ...(profile || {}) };
+
+  const daytimeAvgLoadKw = Math.max(1, (safeInputs.useSystemLink && module1AvgKw) ? module1AvgKw : (safeInputs.daytimeAvgLoadKw ?? 350));
+  const daytimeMinLoadKw = Math.max(0, safeInputs.daytimeMinLoadKw ?? 150);
+  const operatingDaysPerYear = Math.max(1, Math.min(365, safeInputs.operatingDaysPerYear ?? 300));
+  const roofAreaSqM = Math.max(10, safeInputs.roofAreaSqM ?? 2500);
+  const usableRatio = Math.max(0.1, Math.min(1.0, safeInputs.usableRoofRatio ?? 0.75));
   const operationMode = safeInputs.operationMode ?? "zero_export";
   const electricityRateVnd = safeInputs.electricityRateVnd ?? 2200;
   const surplusRateVnd = safeInputs.surplusFeedinRateVnd ?? 844.8;
   const installationCostPerKwpVnd = safeInputs.installationCostPerKwpVnd ?? 13500000;
-  const psh = Math.min(8, Math.max(1, safeInputs.peakSunHours ?? 5.0));
-  const pr = Math.min(0.95, Math.max(0.5, safeInputs.performanceRatio ?? 0.80));
-  const dcAcRatio = Math.min(1.6, Math.max(1.0, safeInputs.dcAcRatio || 1.15));
-  const panel = SOLAR_PANELS.find(p => p.id === safeInputs.selectedPanelId) || SOLAR_PANELS[0];
-  const panelKwp = (panel.powerWp || 630) / 1000;
+  const selectedPanelId = safeInputs.selectedPanelId ?? "ja-630-bifacial";
+  const psh = Math.max(1.0, safeInputs.peakSunHours ?? 5.0);
+  const pr = Math.max(0.4, Math.min(0.95, safeInputs.performanceRatio ?? 0.80));
+  const dcAcRatio = Math.max(0.8, Math.min(1.5, safeInputs.dcAcRatio || 1.15));
 
-  const roofLimitKwp = Math.floor((roofAreaSqM * usableRatio) / (panel.area || 2.7)) * panelKwp;
-  const transformerKva = profile?.transformerKva || 1000;
-  // TT 05/2025/TT-BCT: tổng solar hạ áp không vượt công suất trạm; quy về DC qua DC/AC
-  const transformerLimitKwp = transformerKva * dcAcRatio;
-  const hardLimitKwp = Math.max(panelKwp, Math.min(roofLimitKwp, transformerLimitKwp));
+  const panel = SOLAR_PANELS.find(p => p.id === selectedPanelId) || SOLAR_PANELS[0];
+  const panelKw = (panel.powerWp || 630) / 1000;
+  const panelArea = panel.area || 2.79;
 
-  const specificYield = psh * 365 * pr; // kWh/kWp/năm
-  const shapeSum = SOLAR_SHAPE.reduce((a, b) => a + b, 0);
-  const loadShapeAvg = LOAD_SHAPE.reduce((a, b) => a + b, 0) / LOAD_SHAPE.length;
-  const hourlyLoadKw = LOAD_SHAPE.map(f => Math.max(loadMinKw, (loadAvgKw * f) / loadShapeAvg));
-  const operatingDays = Math.min(365, Math.max(0, safeInputs.operatingDaysPerYear ?? 300));
-  const offDays = 365 - operatingDays;
-  const annualDaytimeLoadKwh = hourlyLoadKw.reduce((a, b) => a + b, 0) * operatingDays
-    + loadMinKw * LOAD_SHAPE.length * offDays;
+  const effectiveArea = roofAreaSqM * usableRatio;
+  const maxPanelsByArea = Math.max(1, Math.floor(effectiveArea / panelArea));
+  const areaLimitKwp = maxPanelsByArea * panelKw;
 
-  // 10 loại ngày (mây → nắng gắt) cùng trọng số, chuẩn hóa năng lượng trung
-  // bình = PSH × PR; ngày nắng đỉnh AC ~0,8×kWp nên cắt giảm Zero Export
-  // được tính đúng thay vì dùng một ngày trung bình phẳng.
-  const clearDayYield = (0.80 / 0.94) * shapeSum;
-  const avgScale = Math.min(0.95, Math.max(0.1, (psh * pr) / clearDayYield));
-  const dayFactors = [0.15,0.35,0.55,0.75,0.90,1.05,1.20,1.35,1.50,1.65];
-  const dayFactorMean = dayFactors.reduce((a, b) => a + b, 0) / dayFactors.length;
-  const simulate = (dcKwp: number) => {
-    const inverterKw = standardInverterKw(dcKwp, dcAcRatio);
-    let genDay = 0, selfDay = 0, surplusDay = 0, curtailedDay = 0;
-    let selfOffDay = 0, surplusOffDay = 0, curtailedOffDay = 0;
-    for (const f of dayFactors) {
-      const scale = avgScale * (f / dayFactorMean);
-      for (let h = 0; h < LOAD_SHAPE.length; h++) {
-        const acKw = Math.min(inverterKw, dcKwp * 0.80 * (SOLAR_SHAPE[h] / 0.94) * scale);
-        genDay += acKw / dayFactors.length;
-        const self = Math.min(acKw, hourlyLoadKw[h]);
-        selfDay += self / dayFactors.length;
-        const excess = acKw - self;
-        if (operationMode === "zero_export") curtailedDay += excess / dayFactors.length;
-        else surplusDay += excess / dayFactors.length;
-        // Ngày nghỉ: tải phẳng bằng tải tối thiểu
-        const selfOff = Math.min(acKw, loadMinKw);
-        selfOffDay += selfOff / dayFactors.length;
-        const excessOff = acKw - selfOff;
-        if (operationMode === "zero_export") curtailedOffDay += excessOff / dayFactors.length;
-        else surplusOffDay += excessOff / dayFactors.length;
-      }
+  // TT 05/2025/TT-BCT: total LV solar AC power cannot exceed transformer capacity S_mba
+  const transformerKva = Math.max(10, safeProfile.transformerKva || 1000);
+  const mbaLimitDcKwp = transformerKva * dcAcRatio;
+  const maxPanelsByMba = Math.max(1, Math.floor(mbaLimitDcKwp / panelKw));
+  const maxAllowedPanels = Math.max(1, Math.min(maxPanelsByArea, maxPanelsByMba));
+  const maxAllowedDcKwp = maxAllowedPanels * panelKw;
+
+  // 1) Scenario A: Bám tải tối thiểu (Peak noon solar <= daytimeMinLoadKw * 0.95)
+  const peakSolarCoeff = DAYLIGHT_SOLAR_WEIGHTS[6] * psh * pr; // kW noon AC per 1 kWp DC
+  const minLoadTargetKwp = peakSolarCoeff > 0 ? (daytimeMinLoadKw * 0.95) / peakSolarCoeff : daytimeMinLoadKw * 0.95;
+  const minLoadPanels = Math.max(1, Math.min(maxAllowedPanels, Math.round(minLoadTargetKwp / panelKw)));
+
+  // 2) Scan candidate panel counts across [1 .. maxAllowedPanels] to find maximum 20-year NPV
+  const scanStep = Math.max(1, Math.floor(maxAllowedPanels / 120));
+  let bestCandidate: EvaluatedSolarCandidate | null = null;
+  const candidatePanelCounts = new Set<number>();
+  for (let n = 1; n <= maxAllowedPanels; n += scanStep) {
+    candidatePanelCounts.add(n);
+  }
+  candidatePanelCounts.add(minLoadPanels);
+  candidatePanelCounts.add(maxAllowedPanels);
+
+  for (const n of candidatePanelCounts) {
+    const cand = evaluateSolarSystem(
+      n, panelKw, dcAcRatio, transformerKva, psh, pr, operatingDaysPerYear,
+      daytimeAvgLoadKw, daytimeMinLoadKw, operationMode, electricityRateVnd,
+      surplusRateVnd, installationCostPerKwpVnd
+    );
+    if (!bestCandidate || cand.npvVnd > bestCandidate.npvVnd) {
+      bestCandidate = cand;
     }
-    return {
-      inverterKw,
-      generationYearlyKwh: genDay * 365,
-      selfConsumedKwh: selfDay * operatingDays + selfOffDay * offDays,
-      surplusKwh: surplusDay * operatingDays + surplusOffDay * offDays,
-      curtailedKwh: curtailedDay * operatingDays + curtailedOffDay * offDays,
-    };
-  };
-
-  const economics = (dcKwp: number) => {
-    const sim = simulate(dcKwp);
-    const capitalCostVnd = dcKwp * installationCostPerKwpVnd;
-    const annualBenefitVnd = sim.selfConsumedKwh * electricityRateVnd + sim.surplusKwh * surplusRateVnd;
-    let npvVnd = -capitalCostVnd;
-    let cumulative = -capitalCostVnd;
-    let discountedPaybackYears = 0;
-    for (let yr = 1; yr <= 20; yr++) {
-      const degrade = Math.pow(1 - 0.005, yr - 1);
-      const benefit = (sim.selfConsumedKwh * electricityRateVnd * Math.pow(1.02, yr - 1)
-        + sim.surplusKwh * surplusRateVnd) * degrade;
-      const net = benefit - capitalCostVnd * 0.01;
-      const discounted = net / Math.pow(1.08, yr);
-      npvVnd += discounted;
-      if (discountedPaybackYears === 0 && cumulative + discounted >= 0 && discounted > 0) {
-        discountedPaybackYears = (yr - 1) + Math.abs(cumulative) / discounted;
-      }
-      cumulative += discounted;
-    }
-    // IRR bằng chia đôi trên dòng tiền 20 năm
-    const cashflows = [-capitalCostVnd];
-    for (let yr = 1; yr <= 20; yr++) {
-      const degrade = Math.pow(1 - 0.005, yr - 1);
-      cashflows.push((sim.selfConsumedKwh * electricityRateVnd * Math.pow(1.02, yr - 1)
-        + sim.surplusKwh * surplusRateVnd) * degrade - capitalCostVnd * 0.01);
-    }
-    const npvAt = (r: number) => cashflows.reduce((s, cf, i) => s + cf / Math.pow(1 + r, i), 0);
-    let lo = -0.9, hi = 3;
-    for (let i = 0; i < 80; i++) { const mid = (lo + hi) / 2; if (npvAt(mid) > 0) lo = mid; else hi = mid; }
-    const irrPercent = ((lo + hi) / 2) * 100;
-    return { ...sim, capitalCostVnd, annualBenefitVnd, npvVnd, discountedPaybackYears, irrPercent,
-      paybackYears: annualBenefitVnd > 0 ? capitalCostVnd / annualBenefitVnd : 0 };
-  };
-
-  const makeOption = (key: SolarOption["key"], label: string, dcKwpRaw: number): SolarOption => {
-    const panelCount = Math.max(1, Math.min(Math.floor(hardLimitKwp / panelKwp), Math.round(dcKwpRaw / panelKwp)));
-    const dcKwp = panelCount * panelKwp;
-    const e = economics(dcKwp);
-    return {
-      key, label, dcKwp, panelCount, inverterKw: e.inverterKw,
-      generationYearlyKwh: e.generationYearlyKwh,
-      selfConsumedKwh: e.selfConsumedKwh, surplusKwh: e.surplusKwh, curtailedKwh: e.curtailedKwh,
-      selfConsumptionRatio: e.generationYearlyKwh > 0 ? e.selfConsumedKwh / e.generationYearlyKwh : 0,
-      coverageRatio: annualDaytimeLoadKwh > 0 ? e.selfConsumedKwh / annualDaytimeLoadKwh : 0,
-      annualBenefitVnd: e.annualBenefitVnd, capitalCostVnd: e.capitalCostVnd,
-      paybackYears: e.paybackYears, npvVnd: e.npvVnd,
-    };
-  };
-
-  // Quét công suất theo bước tấm để tìm điểm NPV cao nhất (tối ưu kinh tế)
-  let bestKwp = panelKwp, bestNpv = -Infinity;
-  const stepKwp = Math.max(panelKwp, hardLimitKwp / 400);
-  for (let kwp = stepKwp; kwp <= hardLimitKwp + 1e-9; kwp += stepKwp) {
-    const { npvVnd } = economics(kwp);
-    if (npvVnd > bestNpv) { bestNpv = npvVnd; bestKwp = kwp; }
   }
 
-  const options: SolarOption[] = [
-    makeOption("min_load", "Bám tải tối thiểu (không cắt giảm)", loadMinKw / 0.82),
-    makeOption("economic", "Tối ưu kinh tế (NPV cao nhất)", bestKwp),
-    makeOption("roof_max", "Tối đa mái / máy biến áp", hardLimitKwp),
+  // Refine search around bestCandidate
+  if (bestCandidate && scanStep > 1) {
+    const startN = Math.max(1, bestCandidate.panelCount - scanStep);
+    const endN = Math.min(maxAllowedPanels, bestCandidate.panelCount + scanStep);
+    for (let n = startN; n <= endN; n++) {
+      const cand = evaluateSolarSystem(
+        n, panelKw, dcAcRatio, transformerKva, psh, pr, operatingDaysPerYear,
+        daytimeAvgLoadKw, daytimeMinLoadKw, operationMode, electricityRateVnd,
+        surplusRateVnd, installationCostPerKwpVnd
+      );
+      if (cand.npvVnd > bestCandidate.npvVnd) {
+        bestCandidate = cand;
+      }
+    }
+  }
+
+  const optimal = bestCandidate!;
+  const minScenario = evaluateSolarSystem(
+    minLoadPanels, panelKw, dcAcRatio, transformerKva, psh, pr, operatingDaysPerYear,
+    daytimeAvgLoadKw, daytimeMinLoadKw, operationMode, electricityRateVnd,
+    surplusRateVnd, installationCostPerKwpVnd
+  );
+  const maxScenario = evaluateSolarSystem(
+    maxAllowedPanels, panelKw, dcAcRatio, transformerKva, psh, pr, operatingDaysPerYear,
+    daytimeAvgLoadKw, daytimeMinLoadKw, operationMode, electricityRateVnd,
+    surplusRateVnd, installationCostPerKwpVnd
+  );
+
+  const scenarios: SolarScenarioOption[] = [
+    {
+      key: "min_load",
+      label: "Bám tải tối thiểu",
+      panelCount: minScenario.panelCount,
+      dcKwp: minScenario.dcKwp,
+      inverterKw: minScenario.inverterKw,
+      yearlyMwh: minScenario.generationYearlyKwh / 1000,
+      selfConsumptionPercent: minScenario.selfConsumptionRatio * 100,
+      curtailedOrSurplusMwh: minScenario.annualClippedOrSurplusKwh / 1000,
+      paybackYears: minScenario.paybackPeriodYears,
+      npvVnd: minScenario.npvVnd
+    },
+    {
+      key: "optimal_npv",
+      label: "Tối ưu kinh tế (Khuyến nghị)",
+      panelCount: optimal.panelCount,
+      dcKwp: optimal.dcKwp,
+      inverterKw: optimal.inverterKw,
+      yearlyMwh: optimal.generationYearlyKwh / 1000,
+      selfConsumptionPercent: optimal.selfConsumptionRatio * 100,
+      curtailedOrSurplusMwh: optimal.annualClippedOrSurplusKwh / 1000,
+      paybackYears: optimal.paybackPeriodYears,
+      npvVnd: optimal.npvVnd
+    },
+    {
+      key: "max_limit",
+      label: "Tối đa mái – MBA",
+      panelCount: maxScenario.panelCount,
+      dcKwp: maxScenario.dcKwp,
+      inverterKw: maxScenario.inverterKw,
+      yearlyMwh: maxScenario.generationYearlyKwh / 1000,
+      selfConsumptionPercent: maxScenario.selfConsumptionRatio * 100,
+      curtailedOrSurplusMwh: maxScenario.annualClippedOrSurplusKwh / 1000,
+      paybackYears: maxScenario.paybackPeriodYears,
+      npvVnd: maxScenario.npvVnd
+    }
   ];
-  const rec = options[1];
-  const recEco = economics(rec.dcKwp);
+
+  const isTransformerOverloaded = module1AvgKw ? module1AvgKw > transformerKva : false;
+  const hasEvnFeedinRisk = operationMode === "unlimited" && optimal.dcKwp > daytimeMinLoadKw;
+  const lowPfRiskAfterSolar = optimal.dcKwp > daytimeAvgLoadKw * 0.3;
+  const hasMinExceedsAvgWarning = daytimeMinLoadKw > daytimeAvgLoadKw;
 
   return {
-    recSolarPowerKwp: rec.dcKwp,
-    inverterPowerKw: rec.inverterKw,
-    dcKwp: rec.dcKwp,
-    dcToAcRatio: rec.inverterKw > 0 ? rec.dcKwp / rec.inverterKw : dcAcRatio,
-    panelCount: rec.panelCount,
-    generationDailyKwh: rec.generationYearlyKwh / 365,
-    generationYearlyKwh: rec.generationYearlyKwh,
-    selfConsumedKwh: rec.selfConsumedKwh,
-    surplusKwh: rec.surplusKwh,
-    curtailedKwh: rec.curtailedKwh,
-    selfConsumptionRatio: rec.selfConsumptionRatio,
-    coverageRatio: rec.coverageRatio,
-    specificYield,
-    roofLimitKwp,
-    transformerLimitKwp,
-    loadAvgKw,
-    loadMinKw,
-    loadMinClamped,
-    operatingDays,
-    options,
-    annualElectricitySavedVnd: rec.selfConsumedKwh * electricityRateVnd,
-    annualSurplusRevenueVnd: rec.surplusKwh * surplusRateVnd,
-    capitalCostVnd: rec.capitalCostVnd,
-    paybackPeriodYears: rec.paybackYears,
-    discountedPaybackYears: recEco.discountedPaybackYears,
-    npvVnd: rec.npvVnd,
-    irrPercent: recEco.irrPercent,
-    isTransformerOverloaded: module1ActiveKw ? module1ActiveKw > transformerKva : false,
-    hasEvnFeedinRisk: operationMode !== "zero_export" && rec.surplusKwh > 0,
-    lowPfRiskAfterSolar: rec.dcKwp > loadAvgKw * 0.3,
-    selectedPanel: panel
+    recSolarPowerKwp: optimal.dcKwp,
+    panelCount: optimal.panelCount,
+    inverterPowerKw: optimal.inverterKw,
+    dcKwp: optimal.dcKwp,
+    dcToAcRatio: optimal.inverterKw > 0 ? optimal.dcKwp / optimal.inverterKw : dcAcRatio,
+    generationDailyKwh: optimal.generationDailyKwh,
+    generationYearlyKwh: optimal.generationYearlyKwh,
+    selfConsumptionPercent: optimal.selfConsumptionRatio * 100,
+    annualSelfConsumedKwh: optimal.annualSelfConsumedKwh,
+    annualClippedOrSurplusKwh: optimal.annualClippedOrSurplusKwh,
+    annualElectricitySavedVnd: optimal.annualElectricitySavedVnd,
+    annualSurplusRevenueVnd: optimal.annualSurplusRevenueVnd,
+    capitalCostVnd: optimal.capitalCostVnd,
+    paybackPeriodYears: optimal.paybackPeriodYears,
+    discountedPaybackYears: optimal.discountedPaybackYears,
+    npvVnd: optimal.npvVnd,
+    irrPercent: optimal.irrPercent,
+    areaLimitKwp,
+    mbaLimitDcKwp,
+    maxAllowedDcKwp,
+    isTransformerOverloaded,
+    hasEvnFeedinRisk,
+    lowPfRiskAfterSolar,
+    hasMinExceedsAvgWarning,
+    selectedPanel: panel,
+    scenarios
   };
 }
 
-export function generateLoadSolarCurves(inputs?: Module3State) {
-  const safeInputs = inputs || INITIAL_STATE.module3;
-  const hours = Array.from({ length: 24 }, (_, i) => `${i}:00`);
-  
-  const baseLoadProfile = [
-    0.3, 0.3, 0.28, 0.28, 0.3, 0.4, 0.6, 0.8,
-    1.0, 1.0, 0.95, 0.9, 0.6, 0.95, 1.0, 0.98,
-    0.9, 0.85, 0.7, 0.5, 0.4, 0.35, 0.32, 0.3
-  ];
+export function generateLoadSolarCurves(inputs?: Module3State, recSolarKwp?: number, avgLoadKw?: number) {
+  const safeInputs = { ...INITIAL_STATE.module3, ...(inputs || {}) };
+  const hours = ["06h","07h","08h","09h","10h","11h","12h","13h","14h","15h","16h","17h","18h"];
+  const peakDaytimeAvg = avgLoadKw ?? safeInputs.daytimeAvgLoadKw ?? 350;
+  const solarKwp = recSolarKwp ?? (safeInputs.daytimeMinLoadKw ?? 150) * 0.9;
+  const dailyAcKwh = solarKwp * (safeInputs.peakSunHours ?? 5.0) * (safeInputs.performanceRatio ?? 0.80);
 
-  const solarGenProfile = [
-    0, 0, 0, 0, 0, 0, 0.05, 0.2,
-    0.45, 0.75, 0.92, 0.98, 1.0, 0.96, 0.85, 0.6,
-    0.3, 0.1, 0, 0, 0, 0, 0, 0
-  ];
-
-  const peakDaytimeAvg = safeInputs.daytimeAvgLoadKw ?? 350;
-  const solarScale = (safeInputs.daytimeMinLoadKw ?? 150) * 0.9;
-  
-  const records = hours.map((hour, idx) => {
-    const loadKw = baseLoadProfile[idx] * peakDaytimeAvg;
-    const rawSolar = solarGenProfile[idx] * solarScale;
-    
-    let solarGeneratedKw = rawSolar;
-    let clippedKw = 0;
-    if (safeInputs.operationMode === "zero_export" && rawSolar > loadKw) {
-      solarGeneratedKw = loadKw;
-      clippedKw = rawSolar - loadKw;
-    }
-
-    const gridImportKw = Math.max(0, loadKw - solarGeneratedKw);
-
+  return hours.map((hour, idx) => {
+    const loadKw = peakDaytimeAvg * DAYLIGHT_LOAD_SHAPE[idx];
+    const rawSolar = dailyAcKwh * DAYLIGHT_SOLAR_WEIGHTS[idx];
+    const actualSolarUsedKw = safeInputs.operationMode === "zero_export" ? Math.min(rawSolar, loadKw) : rawSolar;
+    const clippedKw = Math.max(0, rawSolar - actualSolarUsedKw);
     return {
       hour,
       loadKw: Number(loadKw.toFixed(1)),
       solarGenKw: Number(rawSolar.toFixed(1)),
-      actualSolarUsedKw: Number(solarGeneratedKw.toFixed(1)),
+      actualSolarUsedKw: Number(actualSolarUsedKw.toFixed(1)),
       clippedKw: Number(clippedKw.toFixed(1)),
-      gridImportKw: Number(gridImportKw.toFixed(1))
+      gridImportKw: Number(Math.max(0, loadKw - actualSolarUsedKw).toFixed(1))
     };
   });
-
-  return records;
 }
 
 // ==========================================

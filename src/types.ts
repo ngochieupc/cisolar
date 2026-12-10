@@ -92,6 +92,7 @@ export interface Module3State {
   selectedPanelId?: string; // Longi, JA, Jinko, Risen, Aiko, Trina selection
   dcAcRatio: number; // e.g. 1.15
   useSystemLink: boolean;
+  operatingDaysPerYear?: number; // ngày nhà máy vận hành/năm; ngày nghỉ tải = tải tối thiểu
 }
 
 export interface SolarPanelData {

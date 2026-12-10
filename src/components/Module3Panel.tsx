@@ -46,8 +46,8 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
   const solar_profile = [0.05, 0.2, 0.5, 0.75, 0.9, 0.95, 1.0, 0.95, 0.85, 0.7, 0.5, 0.25, 0.05];
   const load_profile =  [0.7, 0.75, 0.82, 0.85, 0.90, 0.95, 1.0, 0.98, 0.95, 0.90, 0.88, 0.82, 0.6];
 
-  const solarGenData = solar_profile.map(f => +(result.recSolarPowerKwp * f).toFixed(1).replace(".", ","));
-  const loadData = load_profile.map(f => +((state.useSystemLink && m1Result ? m1Result.activePowerKw : state.daytimeAvgLoadKw) * f).toFixed(1).replace(".", ","));
+  const solarGenData = solar_profile.map(f => Math.min(result.inverterPowerKw, +(result.recSolarPowerKwp * 0.8 * f).toFixed(1)));
+  const loadData = load_profile.map(f => +(result.loadAvgKw * f).toFixed(1));
 
   const actualAbsorbedSolar = solarGenData.map((s, idx) => {
     const l = loadData[idx];
@@ -70,7 +70,7 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
         fill: true,
       },
       {
-        label: "Phát Solar (kWp)",
+        label: "Phát Solar AC (kW)",
         data: solarGenData,
         borderColor: "#0284c7",
         borderDash: [4, 4],
@@ -135,7 +135,9 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
           <span>Mẫu Công Thức &amp; Căn Cứ Tiêu Chuẩn (Thông Tư 05/2025/TT-BCT &amp; Nghị Định 58/2025/NĐ-CP)</span>
         </div>
         <div className="text-xs text-slate-300 font-mono space-y-1">
-          <div>• Sản lượng năm: <code className="text-amber-300">E_year = P_kwp × PSH × 365 × PR</code> = <strong className="text-emerald-400">{Math.round(result.generationYearlyKwh).toLocaleString("vi-VN")} kWh/năm</strong></div>
+          <div>• Sản lượng năm: <code className="text-amber-300">E_year = P_kwp × PSH × 365 × PR</code> = <strong className="text-emerald-400">{Math.round(result.generationYearlyKwh).toLocaleString("vi-VN")} kWh/năm</strong> (suất phát {Math.round(result.specificYield).toLocaleString("vi-VN")} kWh/kWp/năm)</div>
+          <div>• Chọn công suất: mô phỏng tải–solar theo giờ (ngày làm việc tải trung bình {Math.round(result.loadAvgKw)} kW, {result.operatingDays} ngày/năm; ngày nghỉ tải tối thiểu {Math.round(result.loadMinKw)} kW), quét mọi cỡ hệ trong giới hạn mái {Math.round(result.roofLimitKwp).toLocaleString("vi-VN")} kWp và máy biến áp {Math.round(result.transformerLimitKwp).toLocaleString("vi-VN")} kWp, lấy điểm NPV 20 năm cao nhất. Tải tối thiểu chỉ khống chế phần cắt giảm ngày nghỉ, không khóa công suất khuyến nghị.</div>
+          {result.loadMinClamped && <div className="text-rose-400">• Cảnh báo: tải tối thiểu nhập lớn hơn tải trung bình ban ngày, đã lấy bằng tải trung bình để tính. Kiểm tra lại số liệu tải.</div>}
           <div>• Cơ chế đấu nối: Tự sản tự tiêu hạ áp. Không phát công suất phản kháng, Cosφ &gt; 0,98. Giá điện dư năm 2026: <strong className="text-amber-400">{state.surplusFeedinRateVnd} đ/kWh</strong>.</div>
         </div>
       </div>
@@ -250,6 +252,30 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
 
             <div className="grid grid-cols-2 gap-3">
               <div className="input-group">
+                <label className="input-label text-xs font-mono text-slate-400 mb-1.5 block">Ngày vận hành / năm</label>
+                <CleanFormattedNumberInput className="inp" value={state.operatingDaysPerYear ?? 300} min={0} max={365} onChange={(val) => onChange({ operatingDaysPerYear: val })} />
+              </div>
+              <div className="input-group">
+                <label className="input-label text-xs font-mono text-slate-400 mb-1.5 block">Tỷ lệ mái dùng được (%)</label>
+                <CleanFormattedNumberInput className="inp" value={Math.round(state.usableRoofRatio * 100)} min={10} max={95} onChange={(val) => onChange({ usableRoofRatio: val / 100 })} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="input-group">
+                <label className="input-label text-xs font-mono text-slate-400 mb-1.5 block">Tấm pin</label>
+                <select className="inp text-xs" value={state.selectedPanelId ?? "ja-630-bifacial"} onChange={(e) => onChange({ selectedPanelId: e.target.value })}>
+                  {SOLAR_PANELS.map(pn => <option key={pn.id} value={pn.id}>{pn.brand} {pn.powerWp}Wp</option>)}
+                </select>
+              </div>
+              <div className="input-group">
+                <label className="input-label text-xs font-mono text-slate-400 mb-1.5 block">Tỷ số DC/AC</label>
+                <CleanFormattedNumberInput className="inp" value={state.dcAcRatio} min={1} max={1.6} allowDecimals={true} onChange={(val) => onChange({ dcAcRatio: val })} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="input-group">
                 <label className="input-label text-xs font-mono text-slate-400 mb-1.5 block">Giá điện tiết kiệm (đ/kWh)</label>
                 <CleanFormattedNumberInput
                   className="inp"
@@ -296,13 +322,13 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
             <div className="kpi-card cyan">
               <div className="kpi-label text-[9px] uppercase tracking-wider font-mono">Solar Khuyến Nghị DC</div>
               <div className="kpi-value cyan text-xl font-bold font-display mt-1">{result.recSolarPowerKwp.toFixed(1).replace(".", ",")} kWp</div>
-              <div className="kpi-sub mt-1 text-slate-400">Tối ưu theo diện tích &amp; tải</div>
+              <div className="kpi-sub mt-1 text-slate-400">{result.panelCount.toLocaleString("vi-VN")} tấm · tự dùng {(result.selfConsumptionRatio*100).toFixed(1).replace(".", ",")}% · đáp ứng {(result.coverageRatio*100).toFixed(1).replace(".", ",")}% tải ban ngày</div>
             </div>
 
             <div className="kpi-card green">
               <div className="kpi-label text-[9px] uppercase tracking-wider font-mono">Inverter AC Đề Xuất</div>
               <div className="kpi-value green text-xl font-bold font-display mt-1">{result.inverterPowerKw.toFixed(1).replace(".", ",")} kW</div>
-              <div className="kpi-sub mt-1 text-slate-400">Tỷ số DC/AC: 1.15</div>
+              <div className="kpi-sub mt-1 text-slate-400">Cỡ chuẩn · DC/AC thực tế {result.dcToAcRatio.toFixed(2).replace(".", ",")}</div>
             </div>
 
             <div className="kpi-card amber">
@@ -328,6 +354,28 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
               <div className="kpi-value green text-xl font-bold font-display mt-1">{(result.npvVnd / 1e6).toFixed(0).replace(".", ",")} Trđ</div>
               <div className="kpi-sub mt-1 text-slate-400">Lợi nhuận ròng hiện giá</div>
             </div>
+          </div>
+
+          <div className="card space-y-2 overflow-x-auto">
+            <div className="card-title text-sm font-semibold tracking-wider text-slate-400 uppercase"><span>So sánh 3 phương án công suất</span></div>
+            <table className="w-full text-xs font-mono text-slate-300">
+              <thead><tr className="text-slate-500 text-left"><th className="py-1 pr-2">Phương án</th><th className="pr-2">DC (kWp)</th><th className="pr-2">Inverter (kW)</th><th className="pr-2">Sản lượng (MWh/năm)</th><th className="pr-2">Tự dùng</th><th className="pr-2">Cắt giảm/dư (MWh)</th><th className="pr-2">Hoàn vốn (năm)</th><th>NPV (Trđ)</th></tr></thead>
+              <tbody>
+                {result.options.map(o => (
+                  <tr key={o.key} className={o.key === "economic" ? "text-emerald-400 font-bold" : ""}>
+                    <td className="py-1 pr-2">{o.label}</td>
+                    <td className="pr-2">{o.dcKwp.toFixed(1).replace(".", ",")}</td>
+                    <td className="pr-2">{o.inverterKw.toLocaleString("vi-VN")}</td>
+                    <td className="pr-2">{Math.round(o.generationYearlyKwh/1000).toLocaleString("vi-VN")}</td>
+                    <td className="pr-2">{(o.selfConsumptionRatio*100).toFixed(1).replace(".", ",")}%</td>
+                    <td className="pr-2">{Math.round((o.curtailedKwh+o.surplusKwh)/1000).toLocaleString("vi-VN")}</td>
+                    <td className="pr-2">{o.paybackYears.toFixed(1).replace(".", ",")}</td>
+                    <td>{Math.round(o.npvVnd/1e6).toLocaleString("vi-VN")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="text-[11px] text-slate-500">Khuyến nghị là phương án tối ưu kinh tế. Nếu vốn hạn chế hoặc muốn tránh cắt giảm ngày nghỉ, chọn phương án bám tải tối thiểu; số liệu tải theo giờ thực tế (hóa đơn/đo đếm) sẽ cho kết quả chính xác hơn hồ sơ giờ điển hình.</div>
           </div>
 
           <div className="chart-wrap min-h-[260px] flex flex-col justify-between">

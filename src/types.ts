@@ -76,9 +76,11 @@ export interface Module2State {
 }
 
 export interface Module3State {
-  region: "north" | "central" | "south"; // Bắc / Trung / Nam
-  peakSunHours: number; // PSH (h/ngày) - editable (North ~3.8, Central ~4.5, South ~5.0)
-  performanceRatio: number; // PR (e.g. 0.80)
+  radiationMode?: "pvout_province" | "psh_manual"; // Mặc định PVout tỉnh EVN 2026; tùy chọn nhập tay PSH/PR
+  provinceId?: string; // Mã tỉnh thành theo EVN 2026 (34 tỉnh)
+  region: "north" | "central" | "south"; // Bắc / Trung / Nam (dự phòng/tương thích)
+  peakSunHours: number; // PSH (h/ngày) - dùng khi chọn chế độ nhập tay PSH/PR
+  performanceRatio: number; // PR (e.g. 0.80) - dùng khi chọn chế độ nhập tay PSH/PR
   daytimeAvgLoadKw: number; // kW average load in daylight
   daytimeMinLoadKw: number; // kW minimum daytime / holiday load
   operatingDaysPerYear: number; // Số ngày làm việc/năm (mặc định 300)
@@ -208,14 +210,33 @@ export interface Module4State {
   useSystemLink: boolean;
 }
 
+export type FactoryEarthingStandard =
+  | "vn_4"
+  | "vn_1"
+  | "vn_10"
+  | "class_d_100"
+  | "class_d_500"
+  | "custom";
+
 export interface Module5State {
+  // (a) Hệ thống Điện Mặt Trời (Solar PV — TCVN 7447-7-712, QCVN 25:2025/BCT, yêu cầu Inverter ≤ 4Ω)
+  solarSoilResistivity?: number; // rho (Ohm.m)
+  solarElectrodeLength?: number; // L (m)
+  solarElectrodeDiameter?: number; // d (m)
+  solarElectrodeCount?: number; // n
+  solarTargetResistance?: number; // mục tiêu ≤ 4.0 Ohm
+  solarFrameGrounded?: boolean; // Nối đất khung tấm pin & kết cấu giá đỡ
+  solarInverterGrounded?: boolean; // Nối đất vỏ Inverter DC/AC
+  solarSpdGrounded?: boolean; // Nối đất chống sét lan truyền SPD DC/AC
+
+  // (b) Hệ thống Điện Nhà Máy (Trạm biến áp, tủ điện, PE/PEN)
   soilResistivity: number; // rho (Ohm.m) e.g. 100
   electrodeLength: number; // L (m) e.g. 2.5
   electrodeDiameter: number; // d (m) e.g. 0.016
   electrodeCount: number; // n e.g. 6
   electrodeSpacing: number; // s (m) e.g. 3.0
-  targetEarthResistance: number; // Ohm, e.g. 4.0 or 100 / 500 for Class D
-  earthingClass: "class_d_100" | "class_d_500" | "custom";
+  targetEarthResistance: number; // Ohm, mặc định 4.0 theo QCVN VN (hoặc 100/500 nếu chọn Nhật Class D)
+  earthingClass: FactoryEarthingStandard;
   hasElb05Sec: boolean; // Earth Leakage Breaker cutting within 0.5s
   safetyChecklist: {
     loto: boolean;
@@ -290,6 +311,8 @@ export const INITIAL_STATE: FullAppState = {
     useSystemLink: true
   },
   module3: {
+    radiationMode: "pvout_province",
+    provinceId: "ho-chi-minh",
     region: "south",
     peakSunHours: 5.0,
     performanceRatio: 0.80,
@@ -333,13 +356,21 @@ export const INITIAL_STATE: FullAppState = {
     useSystemLink: true
   },
   module5: {
+    solarSoilResistivity: 100,
+    solarElectrodeLength: 2.5,
+    solarElectrodeDiameter: 0.016,
+    solarElectrodeCount: 6,
+    solarTargetResistance: 4.0,
+    solarFrameGrounded: true,
+    solarInverterGrounded: true,
+    solarSpdGrounded: true,
     soilResistivity: 100,
     electrodeLength: 2.5,
     electrodeDiameter: 0.016,
     electrodeCount: 6,
     electrodeSpacing: 3.0,
     targetEarthResistance: 4.0,
-    earthingClass: "class_d_100",
+    earthingClass: "vn_4",
     hasElb05Sec: true,
     safetyChecklist: {
       loto: true,

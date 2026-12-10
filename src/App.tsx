@@ -6,7 +6,7 @@ import {
   CheckCircle2, AlertTriangle, Clock, Menu, X, Landmark, Compass, ShieldCheck
 } from "lucide-react";
 
-import { FullAppState, Module1State, Module2State, Module3State, Module4State, Module5State, INITIAL_STATE, ProjectProfileState } from "./types";
+import { FullAppState, Module1State, Module2State, Module3State, Module4State, Module5State, INITIAL_STATE, ProjectProfileState, FactoryEarthingStandard } from "./types";
 import { calculateModule1, calculateModule2, calculateModule3, calculateCable, calculateModule5 } from "./utils/calculator";
 import { exportToExcel } from "./utils/exporter";
 
@@ -103,10 +103,21 @@ function MainApp() {
           parsedM3.roofLengthM === undefined &&
           parsedM3.roofAreaSqM !== undefined &&
           parsedM3.roofAreaSqM !== INITIAL_STATE.module3.roofAreaSqM;
+        const parsedProfile = { ...INITIAL_STATE.projectProfile, ...(parsed.projectProfile || {}) };
+        const parsedM5 = parsed.module5 || {};
+        const isVnPreset = !(parsedProfile.systemPreset || "vn_380").startsWith("jp_");
+        // Migrate old schema bug where VN 380V had earthingClass="class_d_100"
+        const migratedEarthingClass: FactoryEarthingStandard =
+          isVnPreset && (!parsedM5.earthingClass || parsedM5.earthingClass === "class_d_100")
+            ? "vn_4"
+            : parsedM5.earthingClass || (isVnPreset ? "vn_4" : "class_d_100");
+        const migratedTargetEarth =
+          isVnPreset && migratedEarthingClass === "vn_4" ? 4.0 : (parsedM5.targetEarthResistance ?? 4.0);
+
         return {
           ...INITIAL_STATE,
           ...parsed,
-          projectProfile: { ...INITIAL_STATE.projectProfile, ...(parsed.projectProfile || {}) },
+          projectProfile: parsedProfile,
           module1: { ...INITIAL_STATE.module1, ...(parsed.module1 || {}) },
           module2: { ...INITIAL_STATE.module2, ...(parsed.module2 || {}) },
           module3: {
@@ -115,10 +126,12 @@ function MainApp() {
             ...(hasLegacyAreaOnly ? { roofSizingMode: "area" as const } : {})
           },
           module4: { ...INITIAL_STATE.module4, ...(parsed.module4 || {}) },
-          module5: { 
-            ...INITIAL_STATE.module5, 
-            ...(parsed.module5 || {}),
-            safetyChecklist: { ...INITIAL_STATE.module5.safetyChecklist, ...(parsed.module5?.safetyChecklist || {}) }
+          module5: {
+            ...INITIAL_STATE.module5,
+            ...parsedM5,
+            earthingClass: migratedEarthingClass,
+            targetEarthResistance: migratedTargetEarth,
+            safetyChecklist: { ...INITIAL_STATE.module5.safetyChecklist, ...(parsedM5.safetyChecklist || {}) }
           },
           scenarios: parsed.scenarios || []
         };
@@ -238,12 +251,12 @@ function MainApp() {
     let capRating = 400;
     let allowableDrop = 3.0;
     let targetEarth = 4.0;
-    let earthingClass: "class_d_100" | "class_d_500" | "custom" = "custom";
+    let earthingClass: FactoryEarthingStandard = "vn_4";
     let detunedPct = 7;
 
-    if (preset === "vn_380") { voltage = 380; frequency = 50; systemType = "3P4W"; capRating = 400; allowableDrop = 3.0; targetEarth = 4.0; earthingClass = "custom"; detunedPct = 7; }
-    else if (preset === "vn_400") { voltage = 400; frequency = 50; systemType = "3P4W"; capRating = 400; allowableDrop = 3.0; targetEarth = 4.0; earthingClass = "custom"; detunedPct = 7; }
-    else if (preset === "vn_415") { voltage = 415; frequency = 50; systemType = "3P4W"; capRating = 400; allowableDrop = 3.0; targetEarth = 4.0; earthingClass = "custom"; detunedPct = 7; }
+    if (preset === "vn_380") { voltage = 380; frequency = 50; systemType = "3P4W"; capRating = 400; allowableDrop = 3.0; targetEarth = 4.0; earthingClass = "vn_4"; detunedPct = 7; }
+    else if (preset === "vn_400") { voltage = 400; frequency = 50; systemType = "3P4W"; capRating = 400; allowableDrop = 3.0; targetEarth = 4.0; earthingClass = "vn_4"; detunedPct = 7; }
+    else if (preset === "vn_415") { voltage = 415; frequency = 50; systemType = "3P4W"; capRating = 400; allowableDrop = 3.0; targetEarth = 4.0; earthingClass = "vn_4"; detunedPct = 7; }
     else if (preset === "jp_200_50") { voltage = 200; frequency = 50; systemType = "3P3W"; capRating = 220; allowableDrop = 4.0; targetEarth = 100; earthingClass = "class_d_100"; detunedPct = 6; }
     else if (preset === "jp_200_60") { voltage = 200; frequency = 60; systemType = "3P3W"; capRating = 220; allowableDrop = 4.0; targetEarth = 100; earthingClass = "class_d_100"; detunedPct = 6; }
     else if (preset === "jp_210_60") { voltage = 210; frequency = 60; systemType = "3P3W"; capRating = 220; allowableDrop = 4.0; targetEarth = 100; earthingClass = "class_d_100"; detunedPct = 6; }
@@ -566,12 +579,12 @@ function MainApp() {
                   value={appState.projectProfile.systemPreset || "vn_380"}
                   onChange={(e) => handleSystemPresetChange(e.target.value)}
                 >
-                  <option value="vn_380">Việt Nam 3 pha 380V/50Hz (3P4W)</option>
+                  <option value="vn_380">Việt Nam 3 pha 380V/50Hz (3P4W — Mặc định)</option>
                   <option value="vn_400">Việt Nam 3 pha 400V/50Hz (3P4W)</option>
                   <option value="vn_415">Việt Nam 3 pha 415V/50Hz (3P4W)</option>
-                  <option value="jp_200_50">Nhật Bản 3 pha 200V/50Hz (3P3W Tam giác - Đông JP)</option>
-                  <option value="jp_200_60">Nhật Bản 3 pha 200V/60Hz (3P3W Tam giác - Tây JP)</option>
-                  <option value="jp_210_60">Nhật Bản 3 pha 210V/60Hz (3P3W ĐD Thiết Bị)</option>
+                  <option value="jp_200_50">Tùy chọn Nhật Bản 3 pha 200V/50Hz (3P3W Tam giác)</option>
+                  <option value="jp_200_60">Tùy chọn Nhật Bản 3 pha 200V/60Hz (3P3W Tam giác)</option>
+                  <option value="jp_210_60">Tùy chọn Nhật Bản 3 pha 210V/60Hz (3P3W ĐD Thiết Bị)</option>
                 </select>
               </label>
               <div className="text-[11px] font-mono text-slate-800 dark:text-slate-200 py-1 px-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded">
@@ -593,12 +606,12 @@ function MainApp() {
             <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-800" role="group" aria-label="Chọn nhanh Preset Hệ điện">
               <span className="text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300 mr-1">Chọn nhanh hệ điện:</span>
               {[
-                { id: "vn_380", label: "VN 380V / 50Hz" },
+                { id: "vn_380", label: "VN 380V / 50Hz (Mặc định)" },
                 { id: "vn_400", label: "VN 400V / 50Hz" },
                 { id: "vn_415", label: "VN 415V / 50Hz" },
-                { id: "jp_200_50", label: "Nhật 200V / 50Hz (Đông)" },
-                { id: "jp_200_60", label: "Nhật 200V / 60Hz (Tây)" },
-                { id: "jp_210_60", label: "Nhật 210V / 60Hz (TB)" }
+                { id: "jp_200_50", label: "Nhật 200V / 50Hz (Tùy chọn)" },
+                { id: "jp_200_60", label: "Nhật 200V / 60Hz (Tùy chọn)" },
+                { id: "jp_210_60", label: "Nhật 210V / 60Hz (Tùy chọn)" }
               ].map((p) => {
                 const isSelected = (appState.projectProfile.systemPreset || "vn_380") === p.id;
                 return (

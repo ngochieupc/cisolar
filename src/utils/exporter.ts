@@ -5,6 +5,8 @@
 
 import { Module1Results, Module2Results, Module3Results, CableResult, Module5Results } from "./calculator";
 import { FullAppState } from "../types";
+import { formatVndCompact, formatVndFull } from "./formatCurrency";
+import { EVN_PVOUT_SOURCE_NOTE } from "../data/vnPvout2026";
 
 export function exportToExcel(
   state: FullAppState, 
@@ -57,7 +59,7 @@ export function exportToExcel(
   </Style>
  </Styles>
  <Worksheet ss:Name="Báo Cáo NGOCHIEUPC SOLAR">
-  <Table ss:ExpandedColumnCount="5" ss:ExpandedRowCount="55" x:FullColumns="1" x:FullRows="1">
+  <Table ss:ExpandedColumnCount="5" ss:ExpandedRowCount="70" x:FullColumns="1" x:FullRows="1">
    <Column ss:Width="260"/>
    <Column ss:Width="130"/>
    <Column ss:Width="100"/>
@@ -173,38 +175,50 @@ export function exportToExcel(
     <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Ghi chú</Data></Cell>
    </Row>
    <Row>
+    <Cell><Data ss:Type="String">Dữ liệu bức xạ áp dụng</Data></Cell>
+    <Cell><Data ss:Type="String">${m3.radiationMode === "pvout_province" ? `${m3.provinceName} (${m3.provinceAnnualPvout} kWh/kWp/năm)` : `PSH=${state.module3.peakSunHours}h, PR=${state.module3.performanceRatio}`}</Data></Cell>
+    <Cell><Data ss:Type="String">kWh/kWp</Data></Cell>
+    <Cell><Data ss:Type="String">${EVN_PVOUT_SOURCE_NOTE}</Data></Cell>
+   </Row>
+   <Row>
     <Cell><Data ss:Type="String">Công suất Solar khuyến nghị DC</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.recSolarPowerKwp.toFixed(1)}</Data></Cell>
     <Cell><Data ss:Type="String">kWp</Data></Cell>
-    <Cell><Data ss:Type="String">Thông tư 05/2025/TT-BCT</Data></Cell>
+    <Cell><Data ss:Type="String">${m3.panelCount} tấm · Thông tư 05/2025/TT-BCT</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">Công suất Inverter AC</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.inverterPowerKw.toFixed(1)}</Data></Cell>
     <Cell><Data ss:Type="String">kW</Data></Cell>
-    <Cell><Data ss:Type="String">Oversize DC/AC 1.15</Data></Cell>
+    <Cell><Data ss:Type="String">DC/AC = ${m3.dcToAcRatio.toFixed(2)}</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">Sản lượng điện hàng năm</Data></Cell>
     <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.generationYearlyKwh.toFixed(0)}</Data></Cell>
     <Cell><Data ss:Type="String">kWh</Data></Cell>
-    <Cell><Data ss:Type="String">Đã trừ hao hụt PR</Data></Cell>
+    <Cell><Data ss:Type="String">${Math.round(m3.generationYearlyKwh / 1000).toLocaleString("vi-VN")} MWh/năm</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Tiết kiệm tiền điện hằng năm</Data></Cell>
-    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.annualElectricitySavedVnd}</Data></Cell>
-    <Cell><Data ss:Type="String">VND</Data></Cell>
-    <Cell><Data ss:Type="String">Giá: ${state.module3.electricityRateVnd} đ/kWh</Data></Cell>
+    <Cell><Data ss:Type="String">Lợi ích tiết kiệm hàng năm</Data></Cell>
+    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${Math.round(m3.annualTotalBenefitVnd)}</Data></Cell>
+    <Cell><Data ss:Type="String">VNĐ</Data></Cell>
+    <Cell><Data ss:Type="String">${formatVndCompact(m3.annualTotalBenefitVnd)} (${formatVndFull(m3.annualTotalBenefitVnd)})</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">Tổng vốn đầu tư Capex</Data></Cell>
-    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.capitalCostVnd}</Data></Cell>
-    <Cell><Data ss:Type="String">VND</Data></Cell>
-    <Cell><Data ss:Type="String">Suất: ${state.module3.installationCostPerKwpVnd.toLocaleString()} đ/kWp</Data></Cell>
+    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${Math.round(m3.capitalCostVnd)}</Data></Cell>
+    <Cell><Data ss:Type="String">VNĐ</Data></Cell>
+    <Cell><Data ss:Type="String">${formatVndCompact(m3.capitalCostVnd)} (Suất ${state.module3.installationCostPerKwpVnd.toLocaleString("vi-VN")} đ/kWp)</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Thời gian hoàn vốn ROI</Data></Cell>
-    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.paybackPeriodYears.toFixed(2)}</Data></Cell>
+    <Cell><Data ss:Type="String">Giá trị hiện tại ròng NPV (20 năm)</Data></Cell>
+    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${Math.round(m3.npvVnd)}</Data></Cell>
+    <Cell><Data ss:Type="String">VNĐ</Data></Cell>
+    <Cell><Data ss:Type="String">${formatVndCompact(m3.npvVnd)} (IRR: ${m3.irrPercent.toFixed(1)}%)</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">Thời gian hoàn vốn chiết khấu (8%)</Data></Cell>
+    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m3.discountedPaybackYears.toFixed(2)}</Data></Cell>
     <Cell><Data ss:Type="String">Năm</Data></Cell>
     <Cell><Data ss:Type="String">Nghị định 58/2025/NĐ-CP</Data></Cell>
    </Row>
@@ -255,10 +269,16 @@ export function exportToExcel(
     <Cell ss:StyleID="TableLabel"><Data ss:Type="String">Ghi chú</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">Điện trở hệ thống nối đất</Data></Cell>
-    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m5.totalEarthResistance.toFixed(2)}</Data></Cell>
+    <Cell><Data ss:Type="String">(a) Điện trở nối đất Hệ Solar PV</Data></Cell>
+    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m5.solarTotalEarthResistance.toFixed(2)}</Data></Cell>
     <Cell><Data ss:Type="String">Ω</Data></Cell>
-    <Cell><Data ss:Type="String">Mục tiêu: ≤ ${state.module5.targetEarthResistance} Ω</Data></Cell>
+    <Cell><Data ss:Type="String">Mục tiêu: ≤ ${m5.solarTargetEarthResistance} Ω (${m5.isSolarSystemPassed ? "ĐẠT" : "KHÔNG ĐẠT"} — TCVN 7447-7-712, QCVN 25)</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">(b) Điện trở nối đất Hệ Nhà máy (PE/PEN)</Data></Cell>
+    <Cell ss:StyleID="Numeric"><Data ss:Type="Number">${m5.factoryTotalEarthResistance.toFixed(2)}</Data></Cell>
+    <Cell><Data ss:Type="String">Ω</Data></Cell>
+    <Cell><Data ss:Type="String">Mục tiêu: ≤ ${m5.factoryTargetEarthResistance} Ω (${m5.isFactoryEarthResistancePassed ? "ĐẠT" : "KHÔNG ĐẠT"} — ${m5.factoryStandardLabel})</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">Checklist an toàn QCVN 25</Data></Cell>

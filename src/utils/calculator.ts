@@ -15,6 +15,11 @@ import {
   SOLAR_PANELS,
   INITIAL_STATE
 } from "../types";
+import {
+  DAYS_IN_MONTH_2026,
+  getProvincePvoutById,
+  ProvincePvoutData
+} from "../data/vnPvout2026";
 
 export function cosToTan(cosphi: number): number {
   const c = cosphi ?? 0.85;
@@ -389,6 +394,17 @@ export interface RoofLayoutAnalysis {
   landscapeOption: RoofLayoutOption;
 }
 
+export interface MonthlySolarBreakdown {
+  month: number; // 1..12
+  label: string; // "T1".."T12"
+  pvoutKwhPerKwp: number;
+  generationKwh: number; // Ai = PVout tháng × kWp
+  surplusCap50Kwh: number; // Trần bán dư 50% Ai theo tháng
+  selfConsumedKwh: number;
+  excessKwh: number;
+  soldSurplusKwh: number;
+}
+
 export interface SolarScenarioOption {
   key: "min_load" | "optimal_npv" | "max_limit";
   label: string;
@@ -398,6 +414,8 @@ export interface SolarScenarioOption {
   yearlyMwh: number;
   selfConsumptionPercent: number;
   curtailedOrSurplusMwh: number;
+  capitalCostVnd: number;
+  annualBenefitVnd: number;
   paybackYears: number;
   discountedPaybackYears: number;
   isPaybackWithin20Years: boolean;
@@ -406,6 +424,11 @@ export interface SolarScenarioOption {
 }
 
 export interface Module3Results {
+  radiationMode: "pvout_province" | "psh_manual";
+  provinceId: string;
+  provinceName: string;
+  provinceAnnualPvout: number;
+  monthlyBreakdown: MonthlySolarBreakdown[];
   recSolarPowerKwp: number;
   panelCount: number;
   inverterPowerKw: number;
@@ -418,6 +441,7 @@ export interface Module3Results {
   annualClippedOrSurplusKwh: number;
   annualElectricitySavedVnd: number;
   annualSurplusRevenueVnd: number;
+  annualTotalBenefitVnd: number;
   capitalCostVnd: number;
   paybackPeriodYears: number;
   discountedPaybackYears: number;
@@ -493,7 +517,11 @@ export function calculateRoofLayout(inputs: Module3State, panel: any): RoofLayou
   const netWidthM = Math.max(0, usableSpanW - walkwayCountW * walkwayWidthM);
 
   // Winter solstice 09:00/15:00 solar altitude for non-shading inter-row pitch on flat concrete roof
-  const sunAltDeg = inputs.region === "north" ? 42 : inputs.region === "central" ? 46 : 51;
+  const effectiveRegion =
+    (inputs.radiationMode ?? "pvout_province") === "pvout_province"
+      ? getProvincePvoutById(inputs.provinceId).region
+      : inputs.region;
+  const sunAltDeg = effectiveRegion === "north" ? 42 : effectiveRegion === "central" ? 46 : 51;
   const tiltRad = (concreteTiltDeg * Math.PI) / 180;
   const sunAltRad = (sunAltDeg * Math.PI) / 180;
 
@@ -635,12 +663,14 @@ interface EvaluatedSolarCandidate {
   annualClippedOrSurplusKwh: number;
   annualElectricitySavedVnd: number;
   annualSurplusRevenueVnd: number;
+  annualTotalBenefitVnd: number;
   capitalCostVnd: number;
   paybackPeriodYears: number;
   discountedPaybackYears: number;
   isPaybackWithin20Years: boolean;
   npvVnd: number;
   irrPercent: number;
+  monthlyBreakdown: MonthlySolarBreakdown[];
 }
 
 function evaluateSolarSystem(
@@ -648,6 +678,8 @@ function evaluateSolarSystem(
   panelKw: number,
   dcAcRatio: number,
   maxAcCapKw: number,
+  radiationMode: "pvout_province" | "psh_manual",
+  province: ProvincePvoutData,
   psh: number,
   pr: number,
   workingDays: number,
@@ -660,40 +692,76 @@ function evaluateSolarSystem(
 ): EvaluatedSolarCandidate {
   const dcKwp = panelCount * panelKw;
   const inverterKw = pickStandardInverterKw(dcKwp / dcAcRatio, maxAcCapKw);
-  const generationDailyKwh = dcKwp * psh;
-  const effectiveDailyAcKwh = generationDailyKwh * pr;
-  const generationYearlyKwh = effectiveDailyAcKwh * 365;
+  const restDaysRatio = Math.max(0, 365 - workingDays) / 365;
+  const workDaysRatio = 1 - restDaysRatio;
 
-  const restDays = Math.max(0, 365 - workingDays);
-  let workDaySelfKwh = 0;
-  let restDaySelfKwh = 0;
+  const monthlyBreakdown: MonthlySolarBreakdown[] = [];
+  let generationYearlyKwh = 0;
+  let annualSelfConsumedKwh = 0;
+  let annualExcessKwh = 0;
+  let annualSoldSurplusKwh = 0;
 
-  for (let h = 0; h < DAYLIGHT_SOLAR_WEIGHTS.length; h++) {
-    const rawHourSolarAc = Math.min(inverterKw, effectiveDailyAcKwh * DAYLIGHT_SOLAR_WEIGHTS[h]);
-    const workLoadH = daytimeAvgLoadKw * DAYLIGHT_LOAD_SHAPE[h];
-    const restLoadH = daytimeMinLoadKw;
-    workDaySelfKwh += Math.min(rawHourSolarAc, workLoadH);
-    restDaySelfKwh += Math.min(rawHourSolarAc, restLoadH);
+  for (let m = 0; m < 12; m++) {
+    const monthDays = DAYS_IN_MONTH_2026[m];
+    const pvoutM =
+      radiationMode === "pvout_province"
+        ? province.monthlyPvout[m]
+        : psh * pr * monthDays;
+
+    // Sản lượng tháng Ai = công suất kWp × PVout tháng (theo EVN 364/EVN-KDMBĐ)
+    const genMonthKwh = dcKwp * pvoutM;
+    const surplusCap50 = 0.50 * genMonthKwh;
+    const dailyAcM = genMonthKwh / monthDays;
+
+    let workDaySelfKwh = 0;
+    let restDaySelfKwh = 0;
+    for (let h = 0; h < DAYLIGHT_SOLAR_WEIGHTS.length; h++) {
+      const rawHourSolarAc = Math.min(inverterKw, dailyAcM * DAYLIGHT_SOLAR_WEIGHTS[h]);
+      const workLoadH = daytimeAvgLoadKw * DAYLIGHT_LOAD_SHAPE[h];
+      const restLoadH = daytimeMinLoadKw;
+      workDaySelfKwh += Math.min(rawHourSolarAc, workLoadH);
+      restDaySelfKwh += Math.min(rawHourSolarAc, restLoadH);
+    }
+
+    const workDaysM = monthDays * workDaysRatio;
+    const restDaysM = monthDays * restDaysRatio;
+    const selfMonthKwh = Math.min(genMonthKwh, workDaySelfKwh * workDaysM + restDaySelfKwh * restDaysM);
+    const excessMonthKwh = Math.max(0, genMonthKwh - selfMonthKwh);
+
+    const soldMonthKwh =
+      operationMode === "zero_export"
+        ? 0
+        : operationMode === "self_consumption"
+          ? Math.min(excessMonthKwh, surplusCap50)
+          : excessMonthKwh;
+
+    generationYearlyKwh += genMonthKwh;
+    annualSelfConsumedKwh += selfMonthKwh;
+    annualExcessKwh += excessMonthKwh;
+    annualSoldSurplusKwh += soldMonthKwh;
+
+    monthlyBreakdown.push({
+      month: m + 1,
+      label: `T${m + 1}`,
+      pvoutKwhPerKwp: pvoutM,
+      generationKwh: genMonthKwh,
+      surplusCap50Kwh: surplusCap50,
+      selfConsumedKwh: selfMonthKwh,
+      excessKwh: excessMonthKwh,
+      soldSurplusKwh: soldMonthKwh
+    });
   }
 
-  const annualPotentialAcKwh =
-    DAYLIGHT_SOLAR_WEIGHTS.reduce((acc, w) => acc + Math.min(inverterKw, effectiveDailyAcKwh * w), 0) * 365;
-  const annualSelfConsumedRaw = workDaySelfKwh * workingDays + restDaySelfKwh * restDays;
-  const selfConsumptionRatio = annualPotentialAcKwh > 0
-    ? Math.min(1, Math.max(0, annualSelfConsumedRaw / annualPotentialAcKwh))
+  const generationDailyKwh = generationYearlyKwh / 365;
+  const selfConsumptionRatio = generationYearlyKwh > 0
+    ? Math.min(1, Math.max(0, annualSelfConsumedKwh / generationYearlyKwh))
     : 0;
-
-  const annualSelfConsumedKwh = generationYearlyKwh * selfConsumptionRatio;
-  const annualExcessKwh = Math.max(0, generationYearlyKwh - annualSelfConsumedKwh);
-
-  // Per NĐ 58/2025: self_consumption allows selling surplus up to 50% of annual output; zero_export = 0
-  const maxFeedinShare = operationMode === "unlimited" ? 1.0 : operationMode === "self_consumption" ? 0.50 : 0;
-  const annualSoldSurplusKwh = operationMode === "zero_export" ? 0 : Math.min(annualExcessKwh, generationYearlyKwh * maxFeedinShare);
 
   const annualElectricitySavedVnd = annualSelfConsumedKwh * electricityRateVnd;
   const annualSurplusRevenueVnd = annualSoldSurplusKwh * surplusRateVnd;
+  const annualTotalBenefitVnd = annualElectricitySavedVnd + annualSurplusRevenueVnd;
   const yr1OmCost = dcKwp * installationCostPerKwpVnd * 0.01;
-  const yr1NetBenefit = annualElectricitySavedVnd + annualSurplusRevenueVnd - yr1OmCost;
+  const yr1NetBenefit = annualTotalBenefitVnd - yr1OmCost;
 
   const capitalCostVnd = dcKwp * installationCostPerKwpVnd;
   const paybackPeriodYears = yr1NetBenefit > 0 ? capitalCostVnd / yr1NetBenefit : 99;
@@ -740,18 +808,23 @@ function evaluateSolarSystem(
     annualClippedOrSurplusKwh: annualExcessKwh,
     annualElectricitySavedVnd,
     annualSurplusRevenueVnd,
+    annualTotalBenefitVnd,
     capitalCostVnd,
     paybackPeriodYears,
     discountedPaybackYears: isPaybackWithin20Years ? discountedPaybackYears : 20,
     isPaybackWithin20Years,
     npvVnd,
-    irrPercent
+    irrPercent,
+    monthlyBreakdown
   };
 }
 
 export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, profile?: ProjectProfileState): Module3Results {
   const safeInputs = { ...INITIAL_STATE.module3, ...(inputs || {}) };
   const safeProfile = { ...INITIAL_STATE.projectProfile, ...(profile || {}) };
+
+  const radiationMode: "pvout_province" | "psh_manual" = safeInputs.radiationMode === "psh_manual" ? "psh_manual" : "pvout_province";
+  const province = getProvincePvoutById(safeInputs.provinceId);
 
   const daytimeAvgLoadKw = Math.max(1, (safeInputs.useSystemLink && module1AvgKw) ? module1AvgKw : (safeInputs.daytimeAvgLoadKw ?? 350));
   const daytimeMinLoadKw = Math.max(0, safeInputs.daytimeMinLoadKw ?? 150);
@@ -781,7 +854,9 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
 
   // 1) Reference Scenario A: Bám tải tối thiểu (Peak noon solar <= daytimeMinLoadKw * 0.95)
   // NOTE: daytimeMinLoadKw is NEVER used to cap optimal recommendation — only used for holiday load & reference scenario.
-  const peakSolarCoeff = DAYLIGHT_SOLAR_WEIGHTS[6] * psh * pr;
+  const effectiveDailySpecificYield =
+    radiationMode === "pvout_province" ? (province.annualPvout / 365) : (psh * pr);
+  const peakSolarCoeff = DAYLIGHT_SOLAR_WEIGHTS[6] * effectiveDailySpecificYield;
   const minLoadTargetKwp = peakSolarCoeff > 0 ? (daytimeMinLoadKw * 0.95) / peakSolarCoeff : daytimeMinLoadKw * 0.95;
   const minLoadPanels = Math.max(1, Math.min(maxAllowedPanels, Math.round(minLoadTargetKwp / panelKw)));
 
@@ -797,7 +872,7 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
 
   for (const n of candidatePanelCounts) {
     const cand = evaluateSolarSystem(
-      n, panelKw, dcAcRatio, transformerKva, psh, pr, operatingDaysPerYear,
+      n, panelKw, dcAcRatio, transformerKva, radiationMode, province, psh, pr, operatingDaysPerYear,
       daytimeAvgLoadKw, daytimeMinLoadKw, operationMode, electricityRateVnd,
       surplusRateVnd, installationCostPerKwpVnd
     );
@@ -812,7 +887,7 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
     const endN = Math.min(maxAllowedPanels, bestCandidate.panelCount + scanStep);
     for (let n = startN; n <= endN; n++) {
       const cand = evaluateSolarSystem(
-        n, panelKw, dcAcRatio, transformerKva, psh, pr, operatingDaysPerYear,
+        n, panelKw, dcAcRatio, transformerKva, radiationMode, province, psh, pr, operatingDaysPerYear,
         daytimeAvgLoadKw, daytimeMinLoadKw, operationMode, electricityRateVnd,
         surplusRateVnd, installationCostPerKwpVnd
       );
@@ -824,12 +899,12 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
 
   const optimal = bestCandidate!;
   const minScenario = evaluateSolarSystem(
-    minLoadPanels, panelKw, dcAcRatio, transformerKva, psh, pr, operatingDaysPerYear,
+    minLoadPanels, panelKw, dcAcRatio, transformerKva, radiationMode, province, psh, pr, operatingDaysPerYear,
     daytimeAvgLoadKw, daytimeMinLoadKw, operationMode, electricityRateVnd,
     surplusRateVnd, installationCostPerKwpVnd
   );
   const maxScenario = evaluateSolarSystem(
-    maxAllowedPanels, panelKw, dcAcRatio, transformerKva, psh, pr, operatingDaysPerYear,
+    maxAllowedPanels, panelKw, dcAcRatio, transformerKva, radiationMode, province, psh, pr, operatingDaysPerYear,
     daytimeAvgLoadKw, daytimeMinLoadKw, operationMode, electricityRateVnd,
     surplusRateVnd, installationCostPerKwpVnd
   );
@@ -865,6 +940,8 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
       yearlyMwh: minScenario.generationYearlyKwh / 1000,
       selfConsumptionPercent: minScenario.selfConsumptionRatio * 100,
       curtailedOrSurplusMwh: minScenario.annualClippedOrSurplusKwh / 1000,
+      capitalCostVnd: minScenario.capitalCostVnd,
+      annualBenefitVnd: minScenario.annualTotalBenefitVnd,
       paybackYears: minScenario.paybackPeriodYears,
       discountedPaybackYears: minScenario.discountedPaybackYears,
       isPaybackWithin20Years: minScenario.isPaybackWithin20Years,
@@ -880,6 +957,8 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
       yearlyMwh: optimal.generationYearlyKwh / 1000,
       selfConsumptionPercent: optimal.selfConsumptionRatio * 100,
       curtailedOrSurplusMwh: optimal.annualClippedOrSurplusKwh / 1000,
+      capitalCostVnd: optimal.capitalCostVnd,
+      annualBenefitVnd: optimal.annualTotalBenefitVnd,
       paybackYears: optimal.paybackPeriodYears,
       discountedPaybackYears: optimal.discountedPaybackYears,
       isPaybackWithin20Years: optimal.isPaybackWithin20Years,
@@ -895,6 +974,8 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
       yearlyMwh: maxScenario.generationYearlyKwh / 1000,
       selfConsumptionPercent: maxScenario.selfConsumptionRatio * 100,
       curtailedOrSurplusMwh: maxScenario.annualClippedOrSurplusKwh / 1000,
+      capitalCostVnd: maxScenario.capitalCostVnd,
+      annualBenefitVnd: maxScenario.annualTotalBenefitVnd,
       paybackYears: maxScenario.paybackPeriodYears,
       discountedPaybackYears: maxScenario.discountedPaybackYears,
       isPaybackWithin20Years: maxScenario.isPaybackWithin20Years,
@@ -909,6 +990,11 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
   const hasMinExceedsAvgWarning = daytimeMinLoadKw > daytimeAvgLoadKw;
 
   return {
+    radiationMode,
+    provinceId: province.id,
+    provinceName: province.name,
+    provinceAnnualPvout: province.annualPvout,
+    monthlyBreakdown: optimal.monthlyBreakdown,
     recSolarPowerKwp: optimal.dcKwp,
     panelCount: optimal.panelCount,
     inverterPowerKw: optimal.inverterKw,
@@ -921,6 +1007,7 @@ export function calculateModule3(inputs?: Module3State, module1AvgKw?: number, p
     annualClippedOrSurplusKwh: optimal.annualClippedOrSurplusKwh,
     annualElectricitySavedVnd: optimal.annualElectricitySavedVnd,
     annualSurplusRevenueVnd: optimal.annualSurplusRevenueVnd,
+    annualTotalBenefitVnd: optimal.annualTotalBenefitVnd,
     capitalCostVnd: optimal.capitalCostVnd,
     paybackPeriodYears: optimal.paybackPeriodYears,
     discountedPaybackYears: optimal.discountedPaybackYears,
@@ -949,7 +1036,12 @@ export function generateLoadSolarCurves(inputs?: Module3State, recSolarKwp?: num
   const hours = ["06h","07h","08h","09h","10h","11h","12h","13h","14h","15h","16h","17h","18h"];
   const peakDaytimeAvg = avgLoadKw ?? safeInputs.daytimeAvgLoadKw ?? 350;
   const solarKwp = recSolarKwp ?? (safeInputs.daytimeMinLoadKw ?? 150) * 0.9;
-  const dailyAcKwh = solarKwp * (safeInputs.peakSunHours ?? 5.0) * (safeInputs.performanceRatio ?? 0.80);
+  const radiationMode = safeInputs.radiationMode === "psh_manual" ? "psh_manual" : "pvout_province";
+  const province = getProvincePvoutById(safeInputs.provinceId);
+  const dailyAcKwh =
+    radiationMode === "pvout_province"
+      ? solarKwp * (province.annualPvout / 365)
+      : solarKwp * (safeInputs.peakSunHours ?? 5.0) * (safeInputs.performanceRatio ?? 0.80);
 
   return hours.map((hour, idx) => {
     const loadKw = peakDaytimeAvg * DAYLIGHT_LOAD_SHAPE[idx];
@@ -1143,9 +1235,27 @@ function shortCircuitDuration(t: number) {
 }
 
 // ==========================================
-// MODULE 5 — BẢO VỆ, NỐI ĐẤT & AN TOÀN (Class D / JIS / TCVN)
+// MODULE 5 — BẢO VỆ, NỐI ĐẤT & AN TOÀN (Tách riêng Solar PV & Nhà Máy)
 // ==========================================
 export interface Module5Results {
+  // (a) Hệ thống Điện Mặt Trời (Solar PV — TCVN 7447-7-712, QCVN 25:2025/BCT, yêu cầu Inverter ≤ 4Ω)
+  solarSingleElectrodeResistance: number;
+  solarTotalEarthResistance: number;
+  solarTargetEarthResistance: number;
+  isSolarEarthResistancePassed: boolean;
+  isSolarPhysicalBondingPassed: boolean;
+  isSolarSystemPassed: boolean;
+  solarRecommendationText: string;
+
+  // (b) Hệ thống Điện Nhà Máy (Trạm biến áp, tủ điện, PE/PEN)
+  factorySingleElectrodeResistance: number;
+  factoryTotalEarthResistance: number;
+  factoryTargetEarthResistance: number;
+  factoryStandardLabel: string;
+  isFactoryEarthResistancePassed: boolean;
+  factoryRecommendationText: string;
+
+  // Tổng hợp / tương thích ngược
   singleElectrodeResistance: number;
   totalEarthResistance: number;
   isEarthResistancePassed: boolean;
@@ -1154,46 +1264,101 @@ export interface Module5Results {
   recommendationText: string;
 }
 
-export function calculateModule5(inputs?: Module5State): Module5Results {
-  const safeInputs = inputs || INITIAL_STATE.module5;
-  const soilResistivity = safeInputs.soilResistivity ?? 100;
-  const electrodeLength = safeInputs.electrodeLength ?? 2.5;
-  const electrodeDiameter = safeInputs.electrodeDiameter ?? 0.016;
-  const electrodeCount = safeInputs.electrodeCount ?? 6;
-  
-  // Determine target resistance based on earthingClass or targetEarthResistance
-  let targetEarthResistance = safeInputs.targetEarthResistance ?? 4.0;
-  if (safeInputs.earthingClass === "class_d_100") {
-    targetEarthResistance = 100; // JIS Class D standard 100 Ohm
-  } else if (safeInputs.earthingClass === "class_d_500") {
-    targetEarthResistance = 500; // JIS Class D with ELB cutting within 0.5s -> 500 Ohm
-  }
-  
-  const L = Math.max(0.5, electrodeLength);
-  const d = Math.max(0.005, electrodeDiameter);
-  const rho = Math.max(1, soilResistivity);
-  
-  const singleElectrodeResistance = (rho / (2 * Math.PI * L)) * (Math.log((4 * L) / d) - 1);
-  
-  const n = Math.max(1, electrodeCount);
+function calcDwightEarthResistance(rhoRaw: number, lengthRaw: number, diameterRaw: number, countRaw: number) {
+  const L = Math.max(0.5, lengthRaw);
+  const d = Math.max(0.005, diameterRaw);
+  const rho = Math.max(1, rhoRaw);
+  const single = (rho / (2 * Math.PI * L)) * (Math.log((4 * L) / d) - 1);
+  const n = Math.max(1, countRaw);
   const eta = 0.82;
-  const totalEarthResistance = Math.max(0.05, singleElectrodeResistance / (n * eta));
-  
-  const isEarthResistancePassed = totalEarthResistance <= targetEarthResistance;
-  
+  const total = Math.max(0.05, single / (n * eta));
+  return { single, total };
+}
+
+export function calculateModule5(inputs?: Module5State): Module5Results {
+  const safeInputs = { ...INITIAL_STATE.module5, ...(inputs || {}) };
+
+  // (a) Hệ thống Điện Mặt Trời (Solar PV — mục tiêu ≤ 4 Ω)
+  const solarDwight = calcDwightEarthResistance(
+    safeInputs.solarSoilResistivity ?? safeInputs.soilResistivity ?? 100,
+    safeInputs.solarElectrodeLength ?? safeInputs.electrodeLength ?? 2.5,
+    safeInputs.solarElectrodeDiameter ?? safeInputs.electrodeDiameter ?? 0.016,
+    safeInputs.solarElectrodeCount ?? safeInputs.electrodeCount ?? 6
+  );
+  const solarTargetEarthResistance = Math.min(4.0, Math.max(0.5, safeInputs.solarTargetResistance ?? 4.0));
+  const isSolarEarthResistancePassed = solarDwight.total <= solarTargetEarthResistance;
+  const solarFrameGrounded = safeInputs.solarFrameGrounded ?? true;
+  const solarInverterGrounded = safeInputs.solarInverterGrounded ?? true;
+  const solarSpdGrounded = safeInputs.solarSpdGrounded ?? true;
+  const isSolarPhysicalBondingPassed = solarFrameGrounded && solarInverterGrounded && solarSpdGrounded;
+  const isSolarSystemPassed = isSolarEarthResistancePassed && isSolarPhysicalBondingPassed;
+
+  const solarRecommendationText = isSolarSystemPassed
+    ? `Hệ thống Solar PV ĐẠT chuẩn nối đất: R_n = ${solarDwight.total.toFixed(2).replace(".", ",")} Ω (≤ ${solarTargetEarthResistance.toFixed(1).replace(".", ",")} Ω theo TCVN 7447-7-712, QCVN 25:2025/BCT & yêu cầu NSX Inverter).`
+    : !isSolarEarthResistancePassed
+      ? `KHÔNG ĐẠT nối đất Solar PV: R_n = ${solarDwight.total.toFixed(2).replace(".", ",")} Ω vượt mục tiêu ≤ ${solarTargetEarthResistance.toFixed(1).replace(".", ",")} Ω. Cần bổ sung cọc tiếp địa hoặc hóa chất giảm điện trở đất.`
+      : `CHƯA ĐẠT hạng mục liên kết đẳng thế Solar PV: Cần đảm bảo nối đất đầy đủ khung giàn pin, vỏ Inverter và chống sét lan truyền SPD DC/AC.`;
+
+  // (b) Hệ thống Điện Nhà Máy (Trạm biến áp, tủ điện, PE/PEN)
+  const factoryDwight = calcDwightEarthResistance(
+    safeInputs.soilResistivity ?? 100,
+    safeInputs.electrodeLength ?? 2.5,
+    safeInputs.electrodeDiameter ?? 0.016,
+    safeInputs.electrodeCount ?? 6
+  );
+
+  let factoryTargetEarthResistance = safeInputs.targetEarthResistance ?? 4.0;
+  let factoryStandardLabel = "Quy chuẩn VN (≤ 4 Ω — QCVN 25:2025/BCT & TCVN 4756)";
+  if (safeInputs.earthingClass === "vn_4") {
+    factoryTargetEarthResistance = 4.0;
+    factoryStandardLabel = "TBA & Tủ điện hạ áp VN (≤ 4 Ω — QCVN 25:2025/BCT)";
+  } else if (safeInputs.earthingClass === "vn_1") {
+    factoryTargetEarthResistance = 1.0;
+    factoryStandardLabel = "Trạm biến áp công suất lớn VN (≤ 1 Ω — QCVN QTĐ)";
+  } else if (safeInputs.earthingClass === "vn_10") {
+    factoryTargetEarthResistance = 10.0;
+    factoryStandardLabel = "Nối đất lặp lại dây PEN lưới hạ áp VN (≤ 10 Ω)";
+  } else if (safeInputs.earthingClass === "class_d_100") {
+    factoryTargetEarthResistance = 100;
+    factoryStandardLabel = "Tùy chọn Nhật Bản Class D (≤ 100 Ω — JIS / JEAC)";
+  } else if (safeInputs.earthingClass === "class_d_500") {
+    factoryTargetEarthResistance = 500;
+    factoryStandardLabel = "Tùy chọn Nhật Bản Class D + ELB ≤ 0,5s (≤ 500 Ω)";
+  } else {
+    factoryStandardLabel = `Tùy chỉnh mục tiêu (≤ ${factoryTargetEarthResistance} Ω)`;
+  }
+
+  const isFactoryEarthResistancePassed = factoryDwight.total <= factoryTargetEarthResistance;
+  const factoryRecommendationText = isFactoryEarthResistancePassed
+    ? `Hệ thống điện Nhà máy ĐẠT chuẩn: R_n = ${factoryDwight.total.toFixed(2).replace(".", ",")} Ω (≤ ${factoryTargetEarthResistance} Ω theo ${factoryStandardLabel}).`
+    : `KHÔNG ĐẠT nối đất Nhà máy: R_n = ${factoryDwight.total.toFixed(2).replace(".", ",")} Ω > ${factoryTargetEarthResistance} Ω. Cần tăng số cọc hoặc giảm điện trở suất đất.`;
+
   const checklist = safeInputs.safetyChecklist || INITIAL_STATE.module5.safetyChecklist;
   const checklistValues = Object.values(checklist);
   const safetyChecklistPassedCount = checklistValues.filter(Boolean).length;
   const totalChecklistCount = checklistValues.length;
 
-  let recommendationText = `Điện trở hệ thống nối đất ước tính ${totalEarthResistance.toFixed(2)} Ω đạt mục tiêu ≤ ${targetEarthResistance} Ω theo tiêu chuẩn quy chuẩn.`;
-  if (!isEarthResistancePassed) {
-    recommendationText = `CẢNH BÁO: Điện trở nối đất (${totalEarthResistance.toFixed(2)} Ω) vượt ngưỡng mục tiêu (${targetEarthResistance} Ω). Cần tăng số lượng cọc hoặc xử lý giảm điện trở suất đất.`;
-  }
+  const isEarthResistancePassed = isSolarSystemPassed && isFactoryEarthResistancePassed;
+  const recommendationText = isEarthResistancePassed
+    ? `Cả 2 hệ thống nối đất Solar PV (${solarDwight.total.toFixed(2)} Ω) và Nhà máy (${factoryDwight.total.toFixed(2)} Ω) đều ĐẠT chuẩn.`
+    : `${!isSolarSystemPassed ? solarRecommendationText : ""} ${!isFactoryEarthResistancePassed ? factoryRecommendationText : ""}`.trim();
 
   return {
-    singleElectrodeResistance,
-    totalEarthResistance,
+    solarSingleElectrodeResistance: solarDwight.single,
+    solarTotalEarthResistance: solarDwight.total,
+    solarTargetEarthResistance,
+    isSolarEarthResistancePassed,
+    isSolarPhysicalBondingPassed,
+    isSolarSystemPassed,
+    solarRecommendationText,
+    factorySingleElectrodeResistance: factoryDwight.single,
+    factoryTotalEarthResistance: factoryDwight.total,
+    factoryTargetEarthResistance,
+    factoryStandardLabel,
+    isFactoryEarthResistancePassed,
+    factoryRecommendationText,
+    singleElectrodeResistance: factoryDwight.single,
+    totalEarthResistance: factoryDwight.total,
     isEarthResistancePassed,
     safetyChecklistPassedCount,
     totalChecklistCount,

@@ -1,10 +1,12 @@
 import React from "react";
-import { Sun, RotateCcw, AlertTriangle, CheckCircle2, FileCode, Maximize2, Layers } from "lucide-react";
+import { Sun, RotateCcw, AlertTriangle, CheckCircle2, FileCode, Maximize2, Layers, MapPin, BarChart3 } from "lucide-react";
 import { Module3State, ProjectProfileState, SOLAR_PANELS, INITIAL_STATE } from "../types";
 import { calculateModule3, generateLoadSolarCurves, Module1Results } from "../utils/calculator";
-import { Line } from "react-chartjs-2";
+import { Line, Bar } from "react-chartjs-2";
 import { CleanFormattedNumberInput } from "./CleanFormattedNumberInput";
 import { useIsDarkMode } from "../utils/useIsDarkMode";
+import { VN_PROVINCE_PVOUT_2026, EVN_PVOUT_SOURCE_NOTE, getProvincePvoutById } from "../data/vnPvout2026";
+import { formatVndCompact, formatVndFull, formatVndPerKwpCompact } from "../utils/formatCurrency";
 
 interface Module3PanelProps {
   state: Module3State;
@@ -18,21 +20,24 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
   const linkedAvgKw = state.useSystemLink && m1Result ? m1Result.activePowerKw : undefined;
   const result = calculateModule3(state, linkedAvgKw, safeProfile);
 
+  const radiationMode: "pvout_province" | "psh_manual" = state.radiationMode === "psh_manual" ? "psh_manual" : "pvout_province";
+  const selectedProvince = getProvincePvoutById(state.provinceId);
+
   const sizingMode = state.roofSizingMode ?? "dimensions";
   const roofType = state.roofType ?? "metal";
   const currentLengthM = state.roofLengthM ?? 50;
   const currentWidthM = state.roofWidthM ?? 50;
   const layout = result.roofLayout;
 
-  const handleRegionChange = (reg: "north" | "central" | "south") => {
-    let psh = 5.0;
-    if (reg === "north") psh = 3.8;
-    else if (reg === "central") psh = 4.5;
-    onChange({ region: reg, peakSunHours: psh });
+  const handleProvinceChange = (provinceId: string) => {
+    const prov = getProvincePvoutById(provinceId);
+    onChange({ provinceId: prov.id, region: prov.region });
   };
 
   const handleReset = () => {
     onChange({
+      radiationMode: "pvout_province",
+      provinceId: "ho-chi-minh",
       region: "south",
       peakSunHours: 5.0,
       performanceRatio: 0.80,
@@ -65,6 +70,10 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
   const solarGenData = hourlyCurves.map(r => r.solarGenKw);
   const loadData = hourlyCurves.map(r => r.loadKw);
   const actualAbsorbedSolar = hourlyCurves.map(r => r.actualSolarUsedKw);
+
+  const isDark = useIsDarkMode();
+  const labelColor = isDark ? "#e2e8f0" : "#1e293b";
+  const gridLineColor = isDark ? "#2c4160" : "#e2e8f0";
 
   const lineChartData1 = {
     labels: hours_label,
@@ -99,10 +108,6 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
     ]
   };
 
-  const isDark = useIsDarkMode();
-  const labelColor = isDark ? "#e2e8f0" : "#1e293b";
-  const gridLineColor = isDark ? "#2c4160" : "#e2e8f0";
-
   const lineChartOptions1 = {
     responsive: true,
     maintainAspectRatio: false,
@@ -115,12 +120,54 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
     }
   };
 
+  // 12-Month PVout Chart (Sản lượng Ai & Trần bán dư 50% Ai)
+  const monthlyBarData = {
+    labels: result.monthlyBreakdown.map(m => m.label),
+    datasets: [
+      {
+        label: "Sản lượng Ai = PVout × kWp (MWh)",
+        data: result.monthlyBreakdown.map(m => Number((m.generationKwh / 1000).toFixed(2))),
+        backgroundColor: isDark ? "rgba(56, 189, 248, 0.8)" : "rgba(2, 132, 199, 0.85)",
+        borderRadius: 4,
+      },
+      {
+        label: "Trần bán dư 50% Ai (MWh)",
+        data: result.monthlyBreakdown.map(m => Number((m.surplusCap50Kwh / 1000).toFixed(2))),
+        backgroundColor: isDark ? "rgba(251, 191, 36, 0.78)" : "rgba(217, 119, 6, 0.82)",
+        borderRadius: 4,
+      }
+    ]
+  };
+
+  const monthlyBarOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: labelColor, font: { family: "Inter, system-ui, sans-serif", size: 11, weight: "bold" as const } } }
+    },
+    scales: {
+      y: {
+        grid: { color: gridLineColor },
+        ticks: { color: labelColor, font: { family: "Inter, system-ui, sans-serif", size: 11 } },
+        title: { display: true, text: "Sản lượng (MWh/tháng)", color: labelColor, font: { size: 11, weight: "bold" as const } }
+      },
+      x: {
+        grid: { display: false },
+        ticks: { color: labelColor, font: { family: "Inter, system-ui, sans-serif", size: 11 } }
+      }
+    }
+  };
+
   const controllingBadgeStyle =
     result.controllingFactor === "roof"
       ? "bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-amber-400 dark:border-amber-700"
       : result.controllingFactor === "transformer"
         ? "bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-300 border-sky-400 dark:border-sky-700"
         : "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-300 border-emerald-400 dark:border-emerald-700";
+
+  const totalSelfConsumedMwh = result.annualSelfConsumedKwh / 1000;
+  const totalExcessMwh = result.annualClippedOrSurplusKwh / 1000;
+  const totalGenerationMwh = result.generationYearlyKwh / 1000;
 
   return (
     <div className="space-y-6">
@@ -131,7 +178,7 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
             <span>Module 3 — Quy Hoạch Solar Rooftop Tự Sản Tự Tiêu</span>
           </h2>
           <p className="section-subtitle text-xs text-slate-700 dark:text-slate-300 mt-1 uppercase tracking-wider font-mono">
-            CHỌN CÔNG SUẤT THEO TẢI TB BAN NGÀY · LAYOUT MÁI THỰC TẾ · GIỚI HẠN MBA (TT 05/2025/TT-BCT)
+            BỨC XẠ PVout 34 TỈNH EVN 2026 · LAYOUT MÁI THỰC TẾ · GIỚI HẠN MBA (TT 05/2025/TT-BCT)
           </p>
         </div>
 
@@ -203,6 +250,7 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
         <div className="text-xs text-slate-800 dark:text-slate-200 font-mono space-y-1">
           <div>• <strong>Kết luận khống chế:</strong> {result.controllingFactorDetail}</div>
           <div>• <strong>Tấm pin đang chọn:</strong> {result.selectedPanel?.brand} {result.selectedPanel?.model} ({result.selectedPanel?.powerWp}Wp · {result.selectedPanel?.dimensions} · {result.selectedPanel?.area.toFixed(3).replace(".", ",")} m² · {result.selectedPanel?.efficiency}% · {result.selectedPanel?.weight} kg).</div>
+          <div>• <strong>{EVN_PVOUT_SOURCE_NOTE}</strong></div>
         </div>
       </div>
 
@@ -210,75 +258,114 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
         {/* INPUT PANEL */}
         <div className="lg:col-span-5 card space-y-4">
           <div className="card-title text-sm font-semibold tracking-wider text-slate-800 dark:text-slate-200 uppercase">
-            <span>Thông Số Mặt Bằng Mái, Tải &amp; Vận Hành Solar</span>
+            <span>Thông Số Bức Xạ PVout, Mặt Bằng Mái &amp; Vận Hành</span>
           </div>
 
           <div className="space-y-4">
-            <div className="input-group">
-              <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Vùng Bức Xạ Việt Nam</label>
-              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Vùng bức xạ Việt Nam">
-                <button
-                  type="button"
-                  aria-pressed={state.region === "north"}
-                  onClick={() => handleRegionChange("north")}
-                  className={`choice-btn py-2 px-2 text-xs font-mono ${state.region === "north" ? "choice-btn-active" : "choice-btn-idle"}`}
-                >
-                  Miền Bắc (3,8h)
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={state.region === "central"}
-                  onClick={() => handleRegionChange("central")}
-                  className={`choice-btn py-2 px-2 text-xs font-mono ${state.region === "central" ? "choice-btn-active" : "choice-btn-idle"}`}
-                >
-                  Miền Trung (4,5h)
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={state.region === "south"}
-                  onClick={() => handleRegionChange("south")}
-                  className={`choice-btn py-2 px-2 text-xs font-mono ${state.region === "south" ? "choice-btn-active" : "choice-btn-idle"}`}
-                >
-                  Miền Nam (5,0h)
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              <div className="input-group">
-                <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Giờ nắng PSH (h)</label>
-                <CleanFormattedNumberInput
-                  className="inp"
-                  value={state.peakSunHours}
-                  min={2.0}
-                  max={8.0}
-                  allowDecimals={true}
-                  onChange={(val) => onChange({ peakSunHours: val })}
-                />
+            {/* RADIATION SOURCE MODE & 34 PROVINCE SELECTOR */}
+            <div className="p-3 rounded-lg bg-sky-50/70 dark:bg-slate-900/70 border border-sky-300 dark:border-sky-700/60 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="input-label text-xs font-mono text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                  <span>Dữ Liệu Bức Xạ Mặt Trời</span>
+                </label>
+                <div className="flex gap-1 text-[11px] font-mono" role="group" aria-label="Chế độ tính bức xạ Solar">
+                  <button
+                    type="button"
+                    aria-pressed={radiationMode === "pvout_province"}
+                    onClick={() => onChange({ radiationMode: "pvout_province" })}
+                    className={`choice-btn px-2.5 py-1 ${radiationMode === "pvout_province" ? "choice-btn-active" : "choice-btn-idle"}`}
+                  >
+                    PVout Tỉnh EVN 2026
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={radiationMode === "psh_manual"}
+                    onClick={() => onChange({ radiationMode: "psh_manual" })}
+                    className={`choice-btn px-2.5 py-1 ${radiationMode === "psh_manual" ? "choice-btn-active" : "choice-btn-idle"}`}
+                  >
+                    Nhập tay PSH / PR
+                  </button>
+                </div>
               </div>
 
-              <div className="input-group">
-                <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Hiệu suất PR</label>
-                <CleanFormattedNumberInput
-                  className="inp"
-                  value={state.performanceRatio}
-                  min={0.5}
-                  max={0.95}
-                  allowDecimals={true}
-                  onChange={(val) => onChange({ performanceRatio: val })}
-                />
-              </div>
+              {radiationMode === "pvout_province" ? (
+                <div className="space-y-2">
+                  <div className="input-group">
+                    <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1 block">
+                      Chọn Tỉnh / Thành Phố (34 tỉnh — Bảng EVN 2026)
+                    </label>
+                    <select
+                      aria-label="Chọn Tỉnh Thành phố PVout EVN 2026"
+                      className="inp text-xs font-bold text-sky-900 dark:text-sky-200"
+                      value={selectedProvince.id}
+                      onChange={(e) => handleProvinceChange(e.target.value)}
+                    >
+                      {VN_PROVINCE_PVOUT_2026.map((prov) => (
+                        <option key={prov.id} value={prov.id}>
+                          {prov.name} — {prov.annualPvout.toLocaleString("vi-VN")} kWh/kWp/năm
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-              <div className="input-group">
-                <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Ngày VH / năm</label>
-                <CleanFormattedNumberInput
-                  className="inp"
-                  value={state.operatingDaysPerYear ?? 300}
-                  min={1}
-                  max={365}
-                  onChange={(val) => onChange({ operatingDaysPerYear: val })}
-                />
-              </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 font-mono text-xs">
+                      <div className="text-[10px] text-slate-700 dark:text-slate-300">PVout năm ({selectedProvince.name})</div>
+                      <div className="font-bold text-sky-700 dark:text-sky-300 text-sm">
+                        {selectedProvince.annualPvout.toLocaleString("vi-VN")} kWh/kWp/năm
+                      </div>
+                    </div>
+                    <div className="input-group">
+                      <label className="input-label text-[11px] font-mono text-slate-800 dark:text-slate-200 mb-1 block">Ngày vận hành / năm</label>
+                      <CleanFormattedNumberInput
+                        className="inp"
+                        value={state.operatingDaysPerYear ?? 300}
+                        min={1}
+                        max={365}
+                        onChange={(val) => onChange({ operatingDaysPerYear: val })}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="input-group">
+                    <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Giờ nắng PSH (h)</label>
+                    <CleanFormattedNumberInput
+                      className="inp"
+                      value={state.peakSunHours}
+                      min={2.0}
+                      max={8.0}
+                      allowDecimals={true}
+                      onChange={(val) => onChange({ peakSunHours: val })}
+                    />
+                  </div>
+
+                  <div className="input-group">
+                    <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Hiệu suất PR</label>
+                    <CleanFormattedNumberInput
+                      className="inp"
+                      value={state.performanceRatio}
+                      min={0.5}
+                      max={0.95}
+                      allowDecimals={true}
+                      onChange={(val) => onChange({ performanceRatio: val })}
+                    />
+                  </div>
+
+                  <div className="input-group">
+                    <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Ngày VH / năm</label>
+                    <CleanFormattedNumberInput
+                      className="inp"
+                      value={state.operatingDaysPerYear ?? 300}
+                      min={1}
+                      max={365}
+                      onChange={(val) => onChange({ operatingDaysPerYear: val })}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -500,7 +587,7 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="group" aria-label="Phương án vận hành Solar">
                 {[
                   { id: "zero_export", title: "Zero Export", sub: "Bám tải không phát ngược" },
-                  { id: "self_consumption", title: "Tự dùng + Bán dư", sub: "Tối đa 50% (NĐ 58)" },
+                  { id: "self_consumption", title: "Tự dùng + Bán dư", sub: "Tối đa 50% Ai (NĐ 58)" },
                   { id: "unlimited", title: "Phát toàn phần", sub: "Không giới hạn phát" }
                 ].map((mode) => {
                   const isActive = state.operationMode === mode.id;
@@ -515,7 +602,7 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
                       }`}
                     >
                       <span className="text-xs font-bold leading-tight">{mode.title}</span>
-                      <span className={`text-[10px] mt-0.5 leading-tight ${isActive ? "text-sky-100" : "text-slate-600 dark:text-slate-300"}`}>
+                      <span className={`text-[10px] mt-0.5 leading-tight ${isActive ? "text-sky-100" : "text-slate-700 dark:text-slate-300"}`}>
                         {mode.sub}
                       </span>
                     </button>
@@ -548,7 +635,12 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
             </div>
 
             <div className="input-group">
-              <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">Suất đầu tư EPC trọn gói (đ/kWp)</label>
+              <label className="input-label text-xs font-mono text-slate-800 dark:text-slate-200 mb-1.5 block">
+                Suất đầu tư EPC trọn gói (đ/kWp)
+                <span className="text-[11px] font-normal text-sky-700 dark:text-sky-300 ml-1.5">
+                  ({formatVndPerKwpCompact(state.installationCostPerKwpVnd)})
+                </span>
+              </label>
               <CleanFormattedNumberInput
                 className="inp"
                 value={state.installationCostPerKwpVnd}
@@ -583,30 +675,35 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
 
             <div className="kpi-card amber">
               <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">Sản Lượng / Tự Dùng</div>
-              <div className="kpi-value amber text-xl font-bold font-display mt-1">{Math.round(result.generationYearlyKwh / 1000).toLocaleString("vi-VN")} MWh</div>
-              <div className="kpi-sub mt-1">Tự dùng: <strong>{result.selfConsumptionPercent.toFixed(1).replace(".", ",")}%</strong> (PR={state.performanceRatio})</div>
+              <div className="kpi-value amber text-xl font-bold font-display mt-1">{Math.round(totalGenerationMwh).toLocaleString("vi-VN")} MWh/năm</div>
+              <div className="kpi-sub mt-1">
+                {radiationMode === "pvout_province"
+                  ? `${result.provinceName} (${result.provinceAnnualPvout.toLocaleString("vi-VN")} kWh/kWp) · Tự dùng ${result.selfConsumptionPercent.toFixed(1).replace(".", ",")}%`
+                  : `Tự dùng: ${result.selfConsumptionPercent.toFixed(1).replace(".", ",")}% (PR=${state.performanceRatio})`}
+              </div>
             </div>
 
             <div className="kpi-card purple">
               <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">Vốn Đầu Tư Capex</div>
-              <div className="kpi-value purple text-xl font-bold font-display mt-1">{Math.round(result.capitalCostVnd / 1e6).toLocaleString("vi-VN")} Trđ</div>
-              <div className="kpi-sub mt-1">Trọn gói EPC ({Math.round(state.installationCostPerKwpVnd / 1e6).toLocaleString("vi-VN")} Tr/kWp)</div>
+              <div className="kpi-value purple text-xl font-bold font-display mt-1">{formatVndCompact(result.capitalCostVnd)}</div>
+              <div className="kpi-sub mt-1">{formatVndFull(result.capitalCostVnd)}</div>
             </div>
 
             <div className="kpi-card cyan">
-              <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">Hoàn Vốn Chiết Khấu (8%)</div>
-              <div className="kpi-value cyan text-xl font-bold font-display mt-1">
-                {result.isPaybackWithin20Years ? `${result.discountedPaybackYears.toFixed(1).replace(".", ",")} Năm` : "> 20 Năm"}
-              </div>
+              <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">Tiết Kiệm Hàng Năm</div>
+              <div className="kpi-value cyan text-xl font-bold font-display mt-1">{formatVndCompact(result.annualTotalBenefitVnd)}</div>
               <div className="kpi-sub mt-1">
-                IRR (20 năm): <strong>{result.irrPercent.toFixed(1).replace(".", ",")}%</strong> / năm
+                {formatVndFull(result.annualTotalBenefitVnd)} / năm · Hoàn vốn CK (8%):{" "}
+                <strong>{result.isPaybackWithin20Years ? `${result.discountedPaybackYears.toFixed(1).replace(".", ",")} năm` : "> 20 năm"}</strong>
               </div>
             </div>
 
             <div className="kpi-card green">
               <div className="kpi-label text-[10px] uppercase tracking-wider font-mono">NPV Dự Án (20 Năm)</div>
-              <div className="kpi-value green text-xl font-bold font-display mt-1">{Math.round(result.npvVnd / 1e6).toLocaleString("vi-VN")} Trđ</div>
-              <div className="kpi-sub mt-1">Giản đơn: {result.paybackPeriodYears.toFixed(1).replace(".", ",")} năm</div>
+              <div className="kpi-value green text-xl font-bold font-display mt-1">{formatVndCompact(result.npvVnd)}</div>
+              <div className="kpi-sub mt-1">
+                {formatVndFull(result.npvVnd)} · IRR: <strong>{result.irrPercent.toFixed(1).replace(".", ",")}%</strong>
+              </div>
             </div>
           </div>
 
@@ -678,7 +775,7 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
                     <th className="py-2 px-2 text-right">DC / Tấm</th>
                     <th className="py-2 px-2 text-right">Inverter AC</th>
                     <th className="py-2 px-2 text-right">Sản lượng</th>
-                    <th className="py-2 px-2 text-right">Tự dùng</th>
+                    <th className="py-2 px-2 text-right">Vốn ĐT / Tiết kiệm</th>
                     <th className="py-2 px-2 text-right">Hoàn vốn CK / IRR</th>
                     <th className="py-2 px-2.5 text-right">NPV 20 năm</th>
                   </tr>
@@ -699,20 +796,102 @@ export const Module3Panel: React.FC<Module3PanelProps> = ({ state, profile, m1Re
                           <div className="text-[10px] text-slate-700 dark:text-slate-300">{sc.panelCount.toLocaleString("vi-VN")} tấm</div>
                         </td>
                         <td className="py-2 px-2 text-right font-mono">{sc.inverterKw.toLocaleString("vi-VN")} kW</td>
-                        <td className="py-2 px-2 text-right font-mono">{Math.round(sc.yearlyMwh).toLocaleString("vi-VN")} MWh</td>
-                        <td className="py-2 px-2 text-right font-mono">{sc.selfConsumptionPercent.toFixed(1).replace(".", ",")}%</td>
+                        <td className="py-2 px-2 text-right font-mono">
+                          <div>{Math.round(sc.yearlyMwh).toLocaleString("vi-VN")} MWh</div>
+                          <div className="text-[10px] text-slate-700 dark:text-slate-300">Tự dùng {sc.selfConsumptionPercent.toFixed(1).replace(".", ",")}%</div>
+                        </td>
+                        <td className="py-2 px-2 text-right font-mono">
+                          <div>{formatVndCompact(sc.capitalCostVnd)}</div>
+                          <div className="text-[10px] text-emerald-700 dark:text-emerald-300">+{formatVndCompact(sc.annualBenefitVnd)}/năm</div>
+                        </td>
                         <td className="py-2 px-2 text-right font-mono">
                           <div>{sc.isPaybackWithin20Years ? `${sc.discountedPaybackYears.toFixed(1).replace(".", ",")} năm` : ">20 năm"}</div>
                           <div className="text-[10px] text-slate-700 dark:text-slate-300">IRR {sc.irrPercent.toFixed(1).replace(".", ",")}%</div>
                         </td>
                         <td className={`py-2 px-2.5 text-right font-mono font-bold ${sc.npvVnd >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
-                          {Math.round(sc.npvVnd / 1e6).toLocaleString("vi-VN")} Trđ
+                          {formatVndCompact(sc.npvVnd)}
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          {/* 12-Month PVout Generation & 50% Ai Cap Chart + Table */}
+          <div className="card space-y-4">
+            <div className="card-title text-xs tracking-wider uppercase flex flex-wrap justify-between items-center gap-2">
+              <span className="flex items-center gap-1.5">
+                <BarChart3 className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                <span>
+                  Sản Lượng 12 Tháng &amp; Trần Bán Điện Dư 50% Ai ({radiationMode === "pvout_province" ? `${result.provinceName} — ${result.provinceAnnualPvout.toLocaleString("vi-VN")} kWh/kWp/năm` : "Chế độ PSH/PR nhập tay"})
+                </span>
+              </span>
+              <span className="text-[11px] font-mono text-sky-700 dark:text-sky-300 font-bold">
+                Ai = PVout tháng × {result.recSolarPowerKwp.toFixed(1).replace(".", ",")} kWp
+              </span>
+            </div>
+
+            <div className="h-[220px]">
+              <Bar data={monthlyBarData} options={monthlyBarOptions as any} />
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="data-table text-xs">
+                <thead>
+                  <tr>
+                    <th className="py-1.5 px-2 text-left">Tháng</th>
+                    <th className="py-1.5 px-2 text-right">PVout (kWh/kWp)</th>
+                    <th className="py-1.5 px-2 text-right">Sản lượng Ai (MWh)</th>
+                    <th className="py-1.5 px-2 text-right">Trần bán dư 50% Ai (MWh)</th>
+                    <th className="py-1.5 px-2 text-right">Tự dùng (MWh)</th>
+                    <th className="py-1.5 px-2 text-right">Điện dư (MWh)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.monthlyBreakdown.map((row) => (
+                    <tr key={row.month}>
+                      <td className="py-1.5 px-2 font-mono font-bold">Tháng {row.month}</td>
+                      <td className="py-1.5 px-2 text-right font-mono">{row.pvoutKwhPerKwp.toFixed(0)}</td>
+                      <td className="py-1.5 px-2 text-right font-mono font-bold text-sky-700 dark:text-sky-300">
+                        {(row.generationKwh / 1000).toFixed(1).replace(".", ",")}
+                      </td>
+                      <td className="py-1.5 px-2 text-right font-mono font-semibold text-amber-700 dark:text-amber-300">
+                        {(row.surplusCap50Kwh / 1000).toFixed(1).replace(".", ",")}
+                      </td>
+                      <td className="py-1.5 px-2 text-right font-mono text-emerald-700 dark:text-emerald-300">
+                        {(row.selfConsumedKwh / 1000).toFixed(1).replace(".", ",")}
+                      </td>
+                      <td className="py-1.5 px-2 text-right font-mono">
+                        {(row.excessKwh / 1000).toFixed(1).replace(".", ",")}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="bg-sky-50/80 dark:bg-sky-950/40 font-bold">
+                    <td className="py-2 px-2 font-mono">TỔNG NĂM</td>
+                    <td className="py-2 px-2 text-right font-mono">
+                      {Math.round(result.monthlyBreakdown.reduce((s, r) => s + r.pvoutKwhPerKwp, 0)).toLocaleString("vi-VN")}
+                    </td>
+                    <td className="py-2 px-2 text-right font-mono text-sky-800 dark:text-sky-200">
+                      {totalGenerationMwh.toFixed(1).replace(".", ",")} MWh
+                    </td>
+                    <td className="py-2 px-2 text-right font-mono text-amber-800 dark:text-amber-200">
+                      {(totalGenerationMwh * 0.5).toFixed(1).replace(".", ",")} MWh
+                    </td>
+                    <td className="py-2 px-2 text-right font-mono text-emerald-800 dark:text-emerald-200">
+                      {totalSelfConsumedMwh.toFixed(1).replace(".", ",")} MWh
+                    </td>
+                    <td className="py-2 px-2 text-right font-mono">
+                      {totalExcessMwh.toFixed(1).replace(".", ",")} MWh
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="text-[11px] font-mono text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded p-2.5 leading-relaxed">
+              {EVN_PVOUT_SOURCE_NOTE}
             </div>
           </div>
 

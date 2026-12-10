@@ -7,6 +7,7 @@ import {
 import { Module1Results, Module2Results, Module3Results, CableResult, generateLoadSolarCurves, calculateModule3 } from "../utils/calculator";
 import { FullAppState, ProjectProfileState } from "../types";
 import { useIsDarkMode } from "../utils/useIsDarkMode";
+import { formatVndCompact, formatVndFull } from "../utils/formatCurrency";
 
 interface DashboardPanelProps {
   state: FullAppState;
@@ -84,7 +85,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
   if (m3.recSolarPowerKwp > 5) {
     alerts.push({
       type: "green",
-      text: `Solar đề xuất lắp: ${m3.recSolarPowerKwp.toFixed(1).replace(".", ",")} kWp (Inverter ${m3.inverterPowerKw.toLocaleString("vi-VN")} kW) giúp tiết kiệm ~${(m3.annualElectricitySavedVnd / 1e6).toFixed(1).replace(".", ",")} triệu VNĐ/năm.`,
+      text: `Solar đề xuất (${m3.provinceName}): ${m3.recSolarPowerKwp.toFixed(1).replace(".", ",")} kWp (Inverter ${m3.inverterPowerKw.toLocaleString("vi-VN")} kW) giúp tiết kiệm ${formatVndCompact(m3.annualTotalBenefitVnd)}/năm (${formatVndFull(m3.annualTotalBenefitVnd)}) · Capex: ${formatVndCompact(m3.capitalCostVnd)}.`,
       actionTab: "m3"
     });
 
@@ -313,7 +314,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
           <div className="kpi-value amber text-2xl font-display font-bold mt-1">
             {m3.recSolarPowerKwp > 0 ? `${m3.recSolarPowerKwp.toFixed(1).replace(".", ",")}` : "—"}<span className="text-sm font-semibold ml-0.5">kWp</span>
           </div>
-          <div className="kpi-sub mt-1">{m3.inverterPowerKw.toLocaleString("vi-VN")} kW Inverter AC</div>
+          <div className="kpi-sub mt-1">{m3.inverterPowerKw.toLocaleString("vi-VN")} kW AC · {m3.provinceName}</div>
         </button>
 
         <button
@@ -343,10 +344,12 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
           className="kpi-card green hover:scale-[1.02] cursor-pointer transition-transform text-left"
         >
           <div className="kpi-label">Tiết Kiệm / Năm</div>
-          <div className="kpi-value green text-2xl font-display font-bold mt-1">
-            {m3.annualElectricitySavedVnd > 0 ? `~${(m3.annualElectricitySavedVnd / 1e6).toFixed(1).replace(".", ",")}M` : "—"}<span className="text-xs font-semibold ml-0.5">đ</span>
+          <div className="kpi-value green text-xl font-display font-bold mt-1">
+            {m3.annualTotalBenefitVnd > 0 ? formatVndCompact(m3.annualTotalBenefitVnd) : "—"}
           </div>
-          <div className="kpi-sub mt-1">Hoàn vốn: {m3.paybackPeriodYears.toFixed(1).replace(".", ",")} năm</div>
+          <div className="kpi-sub mt-1">
+            Vốn: {formatVndCompact(m3.capitalCostVnd)} · Hoàn vốn {m3.discountedPaybackYears.toFixed(1).replace(".", ",")} năm
+          </div>
         </button>
       </div>
 

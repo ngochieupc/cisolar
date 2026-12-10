@@ -71,6 +71,8 @@ export interface Module2State {
   ctRatioSecondary: number; // Secondary current
   selectedStepSize: number; // e.g., 20, 25, 30, 40, 50 kVAr
   useSystemLink: boolean;
+  existingCapKvar?: number; // dung lượng định mức tủ tụ hiện hữu của nhà máy (kVAr)
+  existingSteps?: number; // số cấp tụ hiện hữu
 }
 
 export interface Module3State {

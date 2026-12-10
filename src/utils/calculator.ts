@@ -137,6 +137,24 @@ export interface Module2Results {
   stepsText: string;
   hasOvercompensationRisk: boolean;
   needsDetunedReactor: boolean;
+  // Đề xuất tủ tụ theo trạm biến áp
+  transformerKva: number;
+  loadKva: number;
+  transformerLoadingPercent: number;
+  recommendedCabinetKvar: number; // định mức tủ đề xuất (gồm dự phòng, làm tròn cấp)
+  recommendedStepSizeKvar: number;
+  recommendedSteps: number;
+  cabinetRatioPercent: number; // Q tủ / S_mba
+  voltageRisePercent: number; // tăng áp khi đóng toàn bộ tủ
+  resonanceOrder: number; // bậc cộng hưởng song song ước tính
+  capacitorCurrentA: number; // dòng định mức toàn tủ tại U vận hành
+  recommendedMccbA: number; // MCCB tủ tụ (≥1,35 × I_tụ)
+  recommendedCtPrimary: number;
+  existingCapKvar: number;
+  existingEffectiveKvar: number; // Q hiện hữu quy về U vận hành
+  existingPf: number; // cosφ nếu đóng toàn bộ tủ hiện hữu
+  additionalKvar: number; // cần bổ sung thêm (định mức), 0 nếu đủ
+  existingVerdict: "chưa nhập" | "thiếu" | "đủ" | "dư";
 }
 
 export function calculateModule2(inputs?: Module2State, m1Result?: Module1Results, profile?: ProjectProfileState): Module2Results {
@@ -156,32 +174,16 @@ export function calculateModule2(inputs?: Module2State, m1Result?: Module1Result
   const ctPrimary = safeInputs.ctRatioPrimary ?? 600;
   const ctSecondary = safeInputs.ctRatioSecondary ?? 5;
 
-  if (currentPf >= targetPf) {
-    return {
-      requiredKvar: 0,
-      theoreticalKvar: 0,
-      recommendedStepCount: 0,
-      actualCompKvar: 0,
-      ckRatio: 0,
-      underCompensatedPf: currentPf,
-      compensatedPf: currentPf,
-      status: "đủ",
-      stepsText: "Không cần bù thêm (PF hiện tại đạt mục tiêu)",
-      hasOvercompensationRisk: false,
-      needsDetunedReactor: safeInputs.thdPercent > 8.0
-    };
-  }
-
   const tanphi1 = cosToTan(currentPf);
   const tanphi2 = cosToTan(targetPf);
-  
-  const rawRequiredKvar = loadKw * (tanphi1 - tanphi2);
+
+  const rawRequiredKvar = Math.max(0, loadKw * (tanphi1 - tanphi2));
 
   // Voltage correction factor for capacitor: Q_actual = Q_rated * (U / U_rated)^2
   const voltageCorrectionFactor = Math.pow(voltage / capVoltageRating, 2);
   const requiredKvar = rawRequiredKvar / voltageCorrectionFactor;
 
-  let recommendedStepCount = 1;
+  let recommendedStepCount = 0;
   if (requiredKvar > 0 && selectedStepSize > 0) {
     recommendedStepCount = Math.ceil(requiredKvar / selectedStepSize);
   }
@@ -207,6 +209,64 @@ export function calculateModule2(inputs?: Module2State, m1Result?: Module1Result
   const hasOvercompensationRisk = targetPf > 0.97 || (safeInputs.minLoadKw > 0 && actualCompKvar > safeInputs.minLoadKw * 1.2);
   const needsDetunedReactor = safeInputs.thdPercent > 8.0 || safeInputs.hasDetunedReactor;
 
+  // ===== Đề xuất tủ tụ theo công suất trạm biến áp S_mba =====
+  const transformerKva = safeProfile.transformerKva || 1000;
+  const ukPercent = safeProfile.transformerUkPercent || 4;
+  const loadKva = currentPf > 0 ? loadKw / currentPf : loadKw;
+  const transformerLoadingPercent = (loadKva / transformerKva) * 100;
+  // Tủ đề xuất = Q định mức cần × 1,15 dự phòng (lão hóa tụ, tăng tải),
+  // làm tròn theo cấp chuẩn, tối đa 12 cấp APFC, ưu tiên cấp không quá lớn
+  // so với tải tối thiểu để tránh quá bù.
+  const stepCandidates = [10, 12.5, 15, 20, 25, 30, 40, 50, 60, 75, 100];
+  const targetCabinetKvar = requiredKvar * 1.15;
+  let recommendedStepSizeKvar = selectedStepSize;
+  let recommendedSteps = 0;
+  let recommendedCabinetKvar = 0;
+  if (targetCabinetKvar > 0) {
+    let bestScore = Infinity;
+    for (const step of stepCandidates) {
+      const steps = Math.ceil(targetCabinetKvar / step);
+      if (steps > 12) continue;
+      const total = steps * step;
+      const excess = (total - targetCabinetKvar) / targetCabinetKvar;
+      const stepPenalty = safeInputs.minLoadKw > 0 && step > safeInputs.minLoadKw * 0.5 ? 0.5 : 0;
+      const score = excess + stepPenalty + (steps < 4 ? 0.2 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        recommendedStepSizeKvar = step;
+        recommendedSteps = steps;
+        recommendedCabinetKvar = total;
+      }
+    }
+    if (recommendedCabinetKvar === 0) {
+      recommendedStepSizeKvar = 100;
+      recommendedSteps = Math.ceil(targetCabinetKvar / 100);
+      recommendedCabinetKvar = recommendedSteps * 100;
+    }
+  }
+  const cabinetRatioPercent = (recommendedCabinetKvar / transformerKva) * 100;
+  const shortCircuitKva = transformerKva / (ukPercent / 100);
+  const effectiveCabinetKvar = recommendedCabinetKvar * voltageCorrectionFactor;
+  const voltageRisePercent = shortCircuitKva > 0 ? (effectiveCabinetKvar / shortCircuitKva) * 100 : 0;
+  const resonanceOrder = effectiveCabinetKvar > 0 ? Math.sqrt(shortCircuitKva / effectiveCabinetKvar) : 0;
+  const capacitorCurrentA = (effectiveCabinetKvar * 1000) / (Math.sqrt(3) * voltage);
+  const mccbSizes = [32,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600];
+  const recommendedMccbA = mccbSizes.find(a => a >= capacitorCurrentA * 1.35) ?? 1600;
+  const loadCurrentA = (loadKva * 1000) / (Math.sqrt(3) * voltage);
+  const ctSizes = [100,150,200,250,300,400,500,600,800,1000,1200,1500,1600,2000,2500,3000,4000];
+  const recommendedCtPrimary = ctSizes.find(a => a >= loadCurrentA * 1.2) ?? 4000;
+
+  // ===== Đánh giá tủ tụ hiện hữu của nhà máy =====
+  const existingCapKvar = Math.max(0, safeInputs.existingCapKvar ?? 0);
+  const existingEffectiveKvar = existingCapKvar * voltageCorrectionFactor;
+  const existingTan = tanphi1 - existingEffectiveKvar / (loadKw || 1);
+  const existingPf = 1 / Math.sqrt(1 + existingTan * existingTan);
+  const additionalKvar = Math.max(0, recommendedCabinetKvar - existingCapKvar);
+  const existingVerdict: Module2Results["existingVerdict"] = existingCapKvar <= 0
+    ? "chưa nhập"
+    : existingEffectiveKvar < rawRequiredKvar * 0.95 ? "thiếu"
+    : existingCapKvar > recommendedCabinetKvar * 1.3 ? "dư" : "đủ";
+
   return {
     requiredKvar,
     theoreticalKvar: rawRequiredKvar,
@@ -218,7 +278,24 @@ export function calculateModule2(inputs?: Module2State, m1Result?: Module1Result
     status,
     stepsText,
     hasOvercompensationRisk,
-    needsDetunedReactor
+    needsDetunedReactor,
+    transformerKva,
+    loadKva,
+    transformerLoadingPercent,
+    recommendedCabinetKvar,
+    recommendedStepSizeKvar,
+    recommendedSteps,
+    cabinetRatioPercent,
+    voltageRisePercent,
+    resonanceOrder,
+    capacitorCurrentA,
+    recommendedMccbA,
+    recommendedCtPrimary,
+    existingCapKvar,
+    existingEffectiveKvar,
+    existingPf,
+    additionalKvar,
+    existingVerdict
   };
 }
 

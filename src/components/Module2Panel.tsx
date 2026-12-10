@@ -221,6 +221,20 @@ export const Module2Panel: React.FC<Module2PanelProps> = ({ state, profile, m1Re
                 />
               </div>
             </div>
+            <div className="pt-3 border-t border-slate-300/40 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider">Tủ tụ bù hiện hữu của nhà máy</div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="input-group">
+                  <label className="input-label text-xs font-mono mb-1.5 block">Dung lượng tủ hiện hữu (kVAr)</label>
+                  <CleanFormattedNumberInput className="inp" value={state.existingCapKvar ?? 0} min={0} onChange={(val) => onChange({ existingCapKvar: val })} />
+                </div>
+                <div className="input-group">
+                  <label className="input-label text-xs font-mono mb-1.5 block">Số cấp hiện hữu</label>
+                  <CleanFormattedNumberInput className="inp" value={state.existingSteps ?? 0} min={0} max={24} onChange={(val) => onChange({ existingSteps: val })} />
+                </div>
+              </div>
+              <div className="text-[11px] opacity-80">Nhập 0 nếu nhà máy chưa có tủ tụ. Dung lượng ghi theo định mức trên nhãn tụ/tủ.</div>
+            </div>
           </div>
 
           <div className="btn-row flex gap-2 pt-4 border-t border-[#1e3248]/20">
@@ -257,6 +271,29 @@ export const Module2Panel: React.FC<Module2PanelProps> = ({ state, profile, m1Re
               <div className="kpi-value amber text-2xl font-bold font-display mt-1">{result.compensatedPf.toFixed(3).replace(".", ",")}</div>
               <div className="kpi-sub mt-1 text-slate-400">Đạt yêu cầu thông tư EVN</div>
             </div>
+          </div>
+
+          <div className="card space-y-3">
+            <h3 className="card-title text-xs tracking-wider uppercase">Đề xuất tủ tụ bù theo trạm biến áp {result.transformerKva.toLocaleString("vi-VN")} kVA</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-mono">
+              <div>Tải hiện tại<br/><strong className="text-base">{Math.round(result.loadKva).toLocaleString("vi-VN")} kVA</strong><br/><span className="opacity-75">{result.transformerLoadingPercent.toFixed(1).replace(".", ",")}% S_mba</span></div>
+              <div>Tủ tụ đề xuất lắp<br/><strong className="text-base text-emerald-600">{result.recommendedCabinetKvar.toLocaleString("vi-VN")} kVAr</strong><br/><span className="opacity-75">{result.recommendedSteps} cấp × {String(result.recommendedStepSizeKvar).replace(".", ",")} kVAr · {result.cabinetRatioPercent.toFixed(1).replace(".", ",")}% S_mba</span></div>
+              <div>Dòng tụ / MCCB tủ<br/><strong className="text-base">{Math.round(result.capacitorCurrentA)} A / {result.recommendedMccbA} A</strong><br/><span className="opacity-75">MCCB ≥ 1,35 × I_tụ (IEC 60831)</span></div>
+              <div>Tăng áp khi đóng đủ tủ<br/><strong className="text-base">{result.voltageRisePercent.toFixed(2).replace(".", ",")}%</strong><br/><span className="opacity-75">ΔU ≈ Q_tủ / S_ngắn mạch</span></div>
+              <div>Bậc cộng hưởng ước tính<br/><strong className="text-base">{result.resonanceOrder ? result.resonanceOrder.toFixed(1).replace(".", ",") : "—"}</strong><br/><span className="opacity-75">{result.resonanceOrder && result.resonanceOrder < 8 ? "Gần hài bậc 5/7: cần cuộn kháng detuned" : "Xa hài bậc 5/7"}</span></div>
+              <div>CT cho APFC đề xuất<br/><strong className="text-base">{result.recommendedCtPrimary.toLocaleString("vi-VN")}/5 A</strong><br/><span className="opacity-75">≥ 1,2 × dòng tải</span></div>
+            </div>
+            <div className="text-xs leading-relaxed opacity-90">
+              Căn cứ: Q_bù = P×(tanφ₁−tanφ₂) hiệu chỉnh (U/Uđm)², cộng 15% dự phòng lão hóa tụ/tăng tải rồi làm tròn cấp chuẩn tối đa 12 cấp. Tủ bù hợp lý thường bằng khoảng 25–50% S_mba tùy cosφ ban đầu; cosφ duy trì ≥ 0,90 theo TT 15/2014/TT-BCT, mục tiêu thiết kế 0,95.
+            </div>
+            {result.existingVerdict !== "chưa nhập" ? (
+              <div className={`alert p-3 rounded font-mono text-xs leading-relaxed ${result.existingVerdict === "đủ" ? "alert-green" : "alert-amber"}`}>
+                Tủ hiện hữu {result.existingCapKvar.toLocaleString("vi-VN")} kVAr{state.existingSteps ? ` (${state.existingSteps} cấp)` : ""} quy về điện áp vận hành còn {Math.round(result.existingEffectiveKvar)} kVAr, đóng toàn bộ cho cosφ ≈ {result.existingPf.toFixed(3).replace(".", ",")}. Đánh giá: <strong>{result.existingVerdict.toUpperCase()}</strong>
+                {result.additionalKvar > 0 ? ` — cần bổ sung thêm khoảng ${Math.round(result.additionalKvar)} kVAr định mức để đạt tủ đề xuất.` : " — không cần bổ sung thêm."}
+              </div>
+            ) : (
+              <div className="text-xs opacity-80">Nhập dung lượng tủ tụ hiện hữu ở cột trái để đánh giá thiếu/đủ/dư và lượng cần bổ sung.</div>
+            )}
           </div>
 
           <div className="card space-y-4">

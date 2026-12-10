@@ -460,3 +460,26 @@ h1 { white-space: nowrap !important; overflow: hidden !important; text-overflow:
 @media (max-width: 1100px) { .text-2xl, .text-3xl { font-size: 18px !important; } }
 h2, h3 { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
 @media (max-width: 900px) { header div { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; } header h1, header .text-xl, header .text-2xl { font-size: 13px !important; } header p { display: none !important; } }
+
+/* ===== Tương phản chữ/nền: sửa chữ lẫn nền xám ở cả hai theme ===== */
+html:not(.dark) .text-slate-500, html:not(.dark) .text-slate-600 { color: #334155 !important; }
+html:not(.dark) .text-emerald-300, html:not(.dark) .text-emerald-400 { color: #047857 !important; }
+html:not(.dark) .text-sky-300, html:not(.dark) .text-sky-400 { color: #0369a1 !important; }
+html:not(.dark) .text-amber-300, html:not(.dark) .text-amber-400 { color: #b45309 !important; }
+html:not(.dark) .text-rose-300, html:not(.dark) .text-rose-400 { color: #be123c !important; }
+html:not(.dark) .text-purple-300, html:not(.dark) .text-purple-400 { color: #6d28d9 !important; }
+html:not(.dark) .bg-slate-800, html:not(.dark) .bg-slate-900, html:not(.dark) .bg-slate-950 { background-color: #e2e8f0 !important; }
+html:not(.dark) .bg-slate-800\/50 { background-color: #e2e8f0 !important; }
+html:not(.dark) .border-slate-800 { border-color: #cbd5e1 !important; }
+html:not(.dark) .alert-amber { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+html:not(.dark) .alert-green { background: #d1fae5; color: #065f46; border: 1px solid #10b981; }
+html.dark .text-slate-500 { color: #a8bdd4 !important; }
+html.dark .text-slate-600 { color: #94a3b8 !important; }
+html.dark .alert-amber { background: rgba(245,158,11,.16); color: #fcd34d; border: 1px solid rgba(245,158,11,.55); }
+html.dark .alert-green { background: rgba(16,185,129,.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,.55); }
+html.dark .bg-slate-100, html.dark .bg-slate-200 { background-color: #1e3248 !important; }
+html.dark .text-slate-700, html.dark .text-slate-800, html.dark .text-slate-900 { color: #e2e8f0 !important; }
+.kpi-value.cyan { color: #0369a1; } .kpi-value.green { color: #15803d; }
+.kpi-value.amber { color: #b45309; } .kpi-value.purple { color: #6d28d9; }
+html.dark .kpi-value.cyan { color: #38bdf8; } html.dark .kpi-value.green { color: #4ade80; }
+html.dark .kpi-value.amber { color: #fbbf24; } html.dark .kpi-value.purple { color: #c084fc; }
